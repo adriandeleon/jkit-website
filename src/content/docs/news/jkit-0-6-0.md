@@ -42,4 +42,4 @@ open it. Check it against `SHA256SUMS` or its build attestation first
 jkit's first winget submission is still waiting on review, so `winget install AdrianDeLeon.jkit`
 doesn't find it yet. Until it does, use the `.msi` or the `.zip`.
 
-All changes are in [What's new](/whats-new/#060).
+All changes are in [What's new](/whats-new/0.6/#060).
