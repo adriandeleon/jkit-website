@@ -116,6 +116,23 @@ jkit install maven@3.9
   on the checksum alone, marked unverified. A Maven mirror with only `.md5` files counts as having no checksum, and the install is
   refused unless you pass `--allow-unverified`. See [security](/reference/security/).
 
+## Slow or unreliable connections
+
+A download that breaks off goes on from where it stopped, with an HTTP Range request, as long as
+the server named the file's version (an `ETag` or `Last-Modified` header) and still serves the
+same file. The checksum and signature are checked on the whole file, as for any download.
+
+A download also fails when it is too slow: by default its average speed after the first two
+minutes must stay above 32 KB/s, and it may take 3 hours at most. On a slow link that can't
+keep that up, lower the minimum, in KB/s:
+
+```bash
+export JKIT_NETWORK_MIN_SPEED=8      # 0: no minimum average
+```
+
+Setting it also lifts the 3-hour limit. A download that stalls still fails: no data for a minute,
+or under 16 KB in a minute.
+
 ## Offline use
 
 Version lists are cached in `~/.jkit/index/` for 24 hours, so `jkit search` and `jkit install`

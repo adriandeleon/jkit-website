@@ -2,7 +2,7 @@
 title: jkit hook
 description: Print the jkit shell hook for bash, zsh, fish or PowerShell, or add it to (and remove it from) your shell's startup file.
 sidebar:
-  order: 18
+  order: 19
 ---
 
 Prints the shell hook, or adds it to your shell's startup file. The hook puts the global versions
@@ -21,7 +21,9 @@ jkit hook [-hV] [--auto-switch] [--install | --uninstall] [<shell>]
 
 It prints the hook script for the shell, for your startup file to run. It changes nothing. The
 default shell is `bash` (`pwsh` on Windows). With auto-switch on, the script includes the `cd`
-hook; in bash and zsh it also includes tab completion. See [Shell hook](/reference/shell-hook/) for
+hook; in bash and zsh it also includes tab completion. In zsh the completion registers once your
+own `compinit` has run, however late; the hook never runs `compinit` itself, so without one there
+is no completion. See [Shell hook](/reference/shell-hook/) for
 what the script does.
 
 ```bash
@@ -48,6 +50,18 @@ spaces), or if another line already loads the hook. A block whose `# <<< jkit <<
 missing, or a stray `# >>> jkit >>>` before jkit's block, is an error: jkit says which line starts
 it and changes nothing. The block is always written with LF line endings, also in a startup file
 with Windows (CRLF) ones.
+
+After writing the block it checks what new shells need to run it:
+
+- `jkit` must be on `PATH`, since the hook runs only when the shell finds `jkit`. If it isn't (a
+  jkit unpacked from an archive into a folder not on `PATH`), it warns and says which folder to
+  put on `PATH`.
+- bash: login shells (ssh, macOS Terminal) read the first of `~/.bash_profile`, `~/.bash_login`
+  and `~/.profile` that exists, not `~/.bashrc`. When that file doesn't load `~/.bashrc` (itself
+  or by sourcing `~/.profile`), or there is none (as on macOS), it says what to add to it:
+  `[ -f ~/.bashrc ] && . ~/.bashrc`.
+- zsh: when `~/.zshrc` doesn't seem to turn on zsh's completion system, it says what to add for
+  tab completion: `autoload -Uz compinit && compinit`.
 
 `--install` doesn't edit PowerShell's profile: add
 `jkit hook pwsh | Out-String | Invoke-Expression` to your `$PROFILE` by hand (Windows PowerShell 5.1 loads it only after
@@ -132,8 +146,8 @@ jkit hook fish --install
 | Code | When |
 | --- | --- |
 | `0` | Printed, added, removed, or already there. |
-| `1` | An unsupported shell (`jkit hook tcsh`), `$SHELL` isn't bash, zsh or fish and no shell was named, `--install` for PowerShell or on Windows, `--auto-switch` without `--install`, a block with no end marker or a stray `# >>> jkit >>>` before it, or the startup file couldn't be written. |
-| `2` | `--install` with `--uninstall`, or an unknown option. |
+| `1` | `--install` or `--uninstall` for a shell whose startup file jkit doesn't edit (`jkit hook tcsh --install`, PowerShell, or on Windows), `$SHELL` isn't bash, zsh or fish and no shell was named, `--auto-switch` without `--install`, a block with no end marker or a stray `# >>> jkit >>>` before it, or the startup file couldn't be written. |
+| `2` | An unsupported shell (`jkit hook tcsh`), `--install` with `--uninstall`, or an unknown option. |
 
 A broken `config.toml` only prints a warning, so new shells still get the hook.
 

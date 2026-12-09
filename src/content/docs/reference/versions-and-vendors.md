@@ -22,11 +22,25 @@ jkit install maven@3.9           # newest Maven 3.9.x
 jkit install gradle@8.14.3       # exactly Gradle 8.14.3
 ```
 
-- The version goes after `@`, never after a space: `jdk@21`, not `jdk 21`.
+- The version goes after `@`, never after a space: `jdk@21`, not `jdk 21`. `jkit use jdk 21`, as
+  SDKMAN's `sdk use java 21` reads, is an error (exit code 2) with `jdk@21` as the hint.
 - The vendor is a separate word after the version, and only JDKs and GraalVM have one.
   `jkit install maven@3.9 zulu` is an error (exit code 2).
+- A vendor written into the version, as SDKMAN ids do (`jdk@21.0.5-amzn`, `jdk@21-zulu`), is an
+  error too, and the hint gives the form that works. So is JavaFX written that way
+  (`jdk@21-zulu-fx`), a word jkit can't place (`jdk@21-foo`), and a CRaC build
+  (`jdk@17.0.13-crac`), which jkit doesn't install.
 - A version without `@` (`jkit install 21`) or a vendor in the tool's place (`temurin@21`) is an
   error, and the hint shows the right spelling.
+
+```console
+$ jkit install jdk@21.0.5-amzn
+error: 'jdk@21.0.5-amzn': '-amzn' isn't part of a version
+  the vendor goes after it, with a space: jdk@21.0.5 corretto
+$ jkit use jdk 21.0.5-tem
+error: '21.0.5-tem' isn't a jdk vendor
+  a version goes after @, not a space: jdk@21.0.5 temurin
+```
 
 ## Tools
 
@@ -61,7 +75,8 @@ A version is a prefix, matched component by component:
 
 - Missing components count as 0, so `21.0.0` matches `21+35`.
 - A build number after `+` must match as far as you write it.
-- A version with a pre-release tag (`-rc-4`, `-ea`) matches only that tag.
+- A version with a pre-release tag (`-rc-4`, `-ea`) matches only that tag, and a version without
+  one never matches a pre-release: `25` doesn't match `25-ea+30`.
 - The newest match wins. Versions compare by number, so `21.0.13` is newer than `21.0.9`, and a
   release is newer than its own pre-releases.
 
@@ -70,6 +85,9 @@ A version is a prefix, matched component by component:
 For `jdk` and `graalvm`, Java's pre-9 numbering is read as the modern one: `jdk@1.8` is `jdk@8`,
 and `1.8.0_432` is `8.0_432`. `8u472` is read as `8.0.472`. This doesn't apply to Gradle, where
 `1.8` is a real version.
+
+A build label as `java -version` prints it (`1.8.0_472-b08`, `21-LTS`) is part of the version, not
+a vendor.
 
 ### `latest`
 
@@ -99,6 +117,10 @@ jkit install jdk@lts zulu   # newest LTS release Zulu publishes
 jkit use jdk@lts zulu       # newest LTS release of Zulu you have installed
 ```
 
+A project file can't pin `lts`: it moves when a new LTS release comes out, so teammates would get
+different JDKs, and jkit skips it with a warning. `jkit pin jdk@lts` writes the newest LTS's number
+instead.
+
 ### Pre-releases
 
 Early-access builds, release candidates and milestones are left out unless you ask for them.
@@ -119,6 +141,9 @@ jkit install maven@4.0.0-rc-4     # an exact pre-release asks for pre-releases b
   one, when the vendor has one.
 - `jkit upgrade` skips installed pre-releases unless you add `--pre`, and `jkit prune` never
   removes them.
+- A release pin in a project file (`jdk = "25"`) never picks an early-access build, even when
+  that's all you have installed. `status`, `sync`, `exec`, `env` and `use` say that an early-access
+  build is installed and how to pin it instead (`jkit pin jdk@25-ea`).
 
 ## Version formats per vendor
 
@@ -159,6 +184,12 @@ What to expect:
 - Java 8 builds are listed in the modern form: `8.0.514+1`, not `1.8.0_514`.
 - GraalVM builds may carry only the Java version (`21.0.2`). Mandrel builds are
   `<java>+<mandrel>` (`21+23.1.13`), so every Mandrel release is listed and installable on its own.
+- For GraalVM Community, jkit reads the version from the build's file name, since foojay lists its
+  interim builds with a garbled version (25.4.4.1 for 25.0.4.1.1). Its early-access dev builds are
+  skipped. A build jkit 0.6.0 installed under a garbled version ranks below every real one, and
+  `jkit doctor` says how to remove it.
+- Oracle GraalVM's `jdk@25` is the LTS update (25.0.5.1), not the interim feature release foojay
+  lists under the same version.
 - A build a vendor re-released under the same version (Corretto 11.0.20.9.1 after 11.0.20.8.1,
   Zulu, Liberica and others) resolves to the newest one.
 - `↓ behind` marks a vendor that stopped updating a release: openjdk (jdk.java.net) and GraalVM CE
@@ -196,7 +227,9 @@ error: microsoft has no build matching jdk@8 for linux-x64
   available from: bisheng, corretto, dragonwell, kona, liberica, openjdk, openlogic, semeru, temurin, trava, zulu
 ```
 
-A typo in a vendor name fails before any download, with a suggestion:
+A typo in a vendor name fails before any download, with a suggestion. SDKMAN's short names
+(`jkit use jdk tem`) get jkit's name for them, even offline; other near misses are suggested once
+foojay's vendor list is cached:
 
 ```console
 $ jkit install jdk@21 zuluu
@@ -331,9 +364,14 @@ SDKMAN's vendor suffixes map to jkit's names:
 | `graalce` | `graalvm-ce` | `trava` | `trava` |
 | `graal` | `graalvm` | `bsg` | `bisheng` |
 
-SDKMAN's early-access ids (`26.ea.20-open`) are read as `26-ea+20`. Old GraalVM and Mandrel ids
-that name the distribution release (ending in `.r21` and similar) are skipped with a warning; use
-the Java version instead (`21.0.5-graalce`).
+SDKMAN's early-access ids (`26.ea.20-open`) are read as `26-ea+20`. Mandrel's and Liberica NIK's
+release ids are read too: `24.1.1.r23-mandrel` is Mandrel 24.1.1 for Java 23, and `23.1.5.r21-nik`
+pins Liberica NIK for Java 21, with a warning (jkit lists NIK builds by their Java version). Older
+GraalVM release ids (`22.3.r17-grl`) are skipped with a warning; use the Java version instead
+(`21.0.5-graalce`). CRaC builds (`17.0.13.crac-zulu`) are skipped too.
+
+On the command line, an SDKMAN id is refused with the form that works as the hint: `21.0.5-tem` is
+`jdk@21.0.5 temurin`.
 
 ### Names in `.tool-versions`
 

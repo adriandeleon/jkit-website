@@ -29,11 +29,14 @@ jkit exec [-hV] [--no-project] [--dir=<path>] [[<tool>[@version]
 4. **Exits with the command's exit code.**
 
 `--` is required, and everything after it belongs to the command: `jkit exec -- mvn --help` shows
-Maven's help.
+Maven's help. Arguments reach the command as they are, `@argfiles` included:
+`jkit exec -- java @opts.txt -version` passes `@opts.txt` to `java`, which reads the file itself.
 
 It never uses the network and never installs anything. A version that isn't installed (named
 before `--`, or pinned by the project) exits with code 3 and the `jkit install` command to run. A
-pin for a tool you name before `--` doesn't need to be installed, since your choice replaces it.
+pin for a tool you name before `--` doesn't need to be installed, since your choice replaces it. A
+release pin never picks an early-access build: with only `25-ea+30` installed, `jdk = "25"` exits
+3, and the hint says how to pin the early-access build instead (`jkit pin jdk@25-ea`).
 
 The command's environment is this process's environment with those changes. jkit also removes its
 own shell bookkeeping (`JKIT_SHELL_*`, `JKIT_PROJECT*`, `JKIT_ENV_FILE`) so a `jkit` run inside the
@@ -70,7 +73,8 @@ untouched.
 | `-h`, `--help` | Show help and exit. |
 | `-V`, `--version` | Print jkit's version and exit. |
 
-`jkit exec` has no `--json` option: its stdout belongs to the command. It has no `--fx`: name the
+`jkit exec` has no `--json` option: its stdout belongs to the command. Given `--json` before `--`, it
+stops with `jkit exec has no --json` (exit code 2); after `--`, `--json` is the command's. It has no `--fx`: name the
 JavaFX build's vendor and version, or pin it with `fx = true`.
 
 After a JDK with no vendor, the word `graalvm` is read as the vendor (Oracle GraalVM), as in
@@ -121,7 +125,7 @@ jkit exec -- mvn -q verify    # build with the project's versions
 | --- | --- |
 | The command's | The command ran. |
 | `1` | A jkit error before the command started (a broken project file, an unsafe jkit home). |
-| `2` | No `--`, nothing after it, or a word before it that is neither a tool nor a vendor. |
+| `2` | No `--`, nothing after it, `--json` before it, a word before it that is neither a tool nor a vendor, or a version after a space (`jkit exec jdk 21 -- …`: `a version goes after @, not a space: jdk@21`). |
 | `3` | A version named before `--`, or pinned by the project, isn't installed. |
 | `126` | The command couldn't be started. |
 | `127` | The command wasn't found. |

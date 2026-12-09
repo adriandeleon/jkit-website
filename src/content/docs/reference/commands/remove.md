@@ -1,12 +1,12 @@
 ---
 title: jkit remove
-description: Remove installed JDK, GraalVM, Maven, Gradle or sbt builds, refusing ones that are global or used in this shell unless forced.
+description: Remove installed JDK, GraalVM, Maven, Gradle or sbt builds, refusing ones that are global, used in this shell or used by a running program unless forced.
 sidebar:
   order: 14
 ---
 
-Removes installed versions. It refuses anything that is global or chosen in this shell unless you
-add `--force`.
+Removes installed versions. It refuses anything that is global, chosen in this shell or used by a
+running program unless you add `--force`.
 
 ## Usage
 
@@ -22,17 +22,24 @@ jkit remove [-hV] [--all] [--force] [--fx] [--json] <tool>@<version>
    JavaFX builds unless you pass `--fx`. It never uses the network.
 2. **If more than one matches**, it stops and lists them, unless you pass `--all`.
 3. **Checks every match first**, so a refusal means nothing was removed. It refuses a build that:
-   - a global link points at (`~/.jkit/global/<tool>`), or
-   - this shell chose with `jkit use`.
+   - a global link points at (`~/.jkit/global/<tool>`),
+   - this shell chose with `jkit use`, or
+   - a running program uses (a java, a Gradle daemon, mvn), as [`jkit prune`](/reference/commands/prune/)
+     keeps them: its executable is in the build, its arguments name a file in it, or, on Linux, it
+     runs in a folder of it. This is a best effort: only what the OS shows of other processes.
 
    The refusal says what uses the build ("the global maven", "this shell's jdk (chosen with
-   jkit use)"). `--force` removes it anyway, along with its global link when there is one.
+   jkit use)", "a running program uses it (pid 48213, …)"). `--force` removes it anyway, along with
+   its global link when there is one.
 4. **Removes each one**: it moves the folder out of `tools/` in one step, deletes it, and removes
    any global link that pointed at it.
+5. **Updates the links** in [`~/.jkit/current/`](/reference/files-and-folders/#current) (a link to
+   a removed build points at the newest one left in its release, or goes) and any
+   [toolchains files](/reference/commands/toolchains/) that list jkit's JDKs.
 
 It warns, but doesn't refuse, when the project file here pins the build (`jkit sync` installs it
-again) or when this shell still points at it from a project. A build in use elsewhere (another
-shell, another project) isn't detected; that shell keeps a `JAVA_HOME` that no longer exists until
+again) or when this shell still points at it from a project. A build chosen in another shell that
+runs nothing from it isn't detected; that shell keeps a `JAVA_HOME` that no longer exists until
 you `jkit reset` or `jkit sync` there.
 
 It doesn't wait for another jkit's download: the install lock is held only while `tools/`
@@ -45,7 +52,7 @@ changes, so it waits at most for another jkit that is changing `tools/` at that 
 | `<tool>@<version>` | `jdk`, `graalvm`, `maven`, `gradle` or `sbt`, with a version prefix or `@lts`. |
 | `<vendor>` | A JDK vendor. Default: your default vendor. |
 | `--all` | Remove every match. |
-| `--force` | Remove even if global or active in this shell; the global link goes too. |
+| `--force` | Remove even if global, active in this shell or used by a running program; the global link goes too. |
 | `--fx` | Remove JavaFX builds. Without it, plain builds are removed first. |
 | `--json` | Print one JSON document on stdout instead of text. |
 | `-h`, `--help` | Show help and exit. |
@@ -57,6 +64,8 @@ changes, so it waits at most for another jkit that is changing `tools/` at that 
 $ jkit remove jdk@17 zulu
 removed jdk 17.0.21.1+2 zulu
   folder ~/.jkit/tools/jdk/17.0.21.1+2-zulu deleted
+  link   ~/.jkit/current/jdk/17 removed
+  link   ~/.jkit/current/jdk/17-zulu removed
 ```
 
 When it's the global default:
@@ -67,6 +76,15 @@ error: jdk 17.0.21.1+2 zulu is the global jdk; nothing removed
   make another version the default first: jkit use jdk@<version> --global
   or clear the default: jkit reset jdk --global
   or remove it anyway (the global link goes too): add --force
+```
+
+When a running program uses it:
+
+```console
+$ jkit remove gradle@8.14.2
+error: gradle 8.14.2: a running program uses it (pid 48213, ~/.jkit/tools/jdk/21.0.13.1+2-temurin/bin/java); nothing removed
+  stop it first (a Gradle daemon: gradle --stop)
+  or remove it anyway: add --force
 ```
 
 When several builds match:
@@ -94,8 +112,8 @@ jkit prune                        # every build a newer one in its line replaces
 | Code | When |
 | --- | --- |
 | `0` | Removed. |
-| `1` | Refused (global or used in this shell, without `--force`), several matches without `--all`, or the folder couldn't be moved (permissions; on Windows, a file held open). |
-| `2` | Unknown tool, a version that isn't one, a vendor on Maven, Gradle or sbt, or a non-GraalVM vendor for `graalvm`. |
+| `1` | Refused (global, used in this shell or by a running program, without `--force`), several matches without `--all`, or the folder couldn't be moved (permissions; on Windows, a file held open). |
+| `2` | Unknown tool, a version that isn't one, a version after a space (`jkit remove jdk 17`: `a version goes after @, not a space`), a vendor on Maven, Gradle or sbt, or a non-GraalVM vendor for `graalvm`. |
 | `3` | No installed build matches. |
 
 If removing several builds fails partway, the error lists what was already removed.

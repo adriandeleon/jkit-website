@@ -7,15 +7,16 @@ sidebar:
 ---
 
 This guide removes jkit completely. It takes three steps, because jkit keeps everything in one
-folder and changes only one file outside it.
+folder and changes only one file outside it, unless you asked it to write more.
 
 ```bash
 jkit hook --uninstall          # take the hook out of your shell's startup file
+jkit toolchains --maven --gradle --remove   # only if you ran jkit toolchains
 rm -rf ~/.jkit                 # every install, link, cached list and setting
 brew uninstall jkit            # or the command for how you installed it (below)
 ```
 
-Do them in this order: the first step needs jkit. On Windows, run `jkit env --uninstall` first if
+Do them in this order: the first steps need jkit. On Windows, run `jkit env --uninstall` first if
 you ran `jkit env --install` ([below](#windows-user-environment)), then take the hook line out of
 your PowerShell `$PROFILE` by hand ([below](#1-remove-the-shell-hook)).
 
@@ -56,6 +57,19 @@ their `bin` folders in your user `PATH`), and puts back a `*_HOME` of your own t
 replaced, kept in `JKIT_SAVED_<TOOL>`, unless that folder no longer exists. Each change is
 printed.
 
+### Toolchains files
+
+If you ran `jkit toolchains --maven` or `--gradle`, take jkit's entries out of
+`~/.m2/toolchains.xml` and `gradle.properties` while jkit is still there:
+
+```bash
+jkit toolchains --maven --gradle --remove
+```
+
+It removes only jkit's block (Maven) and jkit's paths and marker comment (Gradle), and leaves your
+own entries and the rest of each file as they were. `jkit toolchains` without a flag shows
+whether either file has jkit's entries.
+
 ## 2. Remove jkit's folder
 
 Every JDK, Maven, Gradle and sbt jkit installed, the global links, the cached version lists and
@@ -82,7 +96,7 @@ Use the same tool you installed it with:
 | dnf (an `.rpm`) | `sudo dnf remove jkit` |
 | winget | `winget uninstall AdrianDeLeon.jkit` |
 | the Windows `.msi` | uninstall jkit in Settings → Apps (or `msiexec /x jkit-<version>-windows-x64.msi`): this takes jkit's folder off `PATH` again |
-| a `.tar.gz` or `.zip` | delete the `jkit` (or `jkit.exe`) you put on `PATH`, for example `sudo rm /usr/local/bin/jkit`; on Windows, also `vcruntime140.dll`, `vcruntime140_1.dll` and any `jkit.exe.old` or `jkit.exe.1.old` next to it |
+| a `.tar.gz` or `.zip` | delete the `jkit` (or `jkit.exe`) you put on `PATH`, for example `sudo rm /usr/local/bin/jkit`, and the `jkit.old` a `jkit self-update` leaves next to it; on Windows, also `vcruntime140.dll`, `vcruntime140_1.dll` and any `jkit.exe.old` or `jkit.exe.1.old` next to it |
 
 If you added the Vitrina apt repository only for jkit, you can remove it too:
 
@@ -100,13 +114,14 @@ a Linux package.
 jkit didn't make these, so it can't undo them, but they point into `~/.jkit` and stop working
 once it's gone:
 
-- **IDE settings** that point at `~/.jkit/global/jdk` or a folder under `~/.jkit/tools/`.
+- **IDE settings** that point at `~/.jkit/global/jdk`, `~/.jkit/current/` or a folder under
+  `~/.jkit/tools/`.
 - **Windows environment variables** you set by hand: a `JAVA_HOME` set to
   `%USERPROFILE%\.jkit\global\jdk`, and `%JAVA_HOME%\bin` in your user `Path`. (What
   `jkit env --install` set, `jkit env --uninstall` removes.)
-- **Build tool settings**: `org.gradle.java.installations.paths` in
-  `~/.gradle/gradle.properties`, or `jdkHome` entries in `~/.m2/toolchains.xml` (see
-  [Build tools](/guides/build-tools/)).
+- **Build tool settings** you wrote by hand: `org.gradle.java.home`, paths of your own in
+  `org.gradle.java.installations.paths`, or `jdkHome` entries outside jkit's block in
+  `~/.m2/toolchains.xml` that point into `~/.jkit` (see [Build tools](/guides/build-tools/)).
 - **Your settings for jkit** in your profile or CI: `JKIT_*` variables, and `jkit exec` or
   `jkit sync` steps in scripts and pipelines.
 - **Project files**: `jkit.toml` files you committed stay in their repositories. They're harmless
@@ -116,7 +131,8 @@ once it's gone:
 
 jkit writes only inside `~/.jkit` (or `JKIT_HOME`), plus the hook block in your shell's startup
 file (or fish's `conf.d/jkit.fish`), the `jkit.toml` files you asked it to write with
-`jkit pin`, and on Windows the user environment variables `jkit env --install` sets. While a command runs, the hook also uses a temporary file in your temp folder, which
+`jkit pin`, its own entries in `~/.m2/toolchains.xml` and `gradle.properties` after
+`jkit toolchains`, and on Windows the user environment variables `jkit env --install` sets. While a command runs, the hook also uses a temporary file in your temp folder, which
 it deletes right after.
 
 It never changes:
@@ -124,8 +140,8 @@ It never changes:
 - JDKs installed another way: OS packages, `/usr/lib/jvm`, `/Library/Java/JavaVirtualMachines`,
   `update-alternatives`, `/usr/bin/java`.
 - Other tools' folders: `~/.sdkman`, `~/.asdf`, `~/.jenv`, mise's folders.
-- Build tool caches and settings: `~/.m2`, `~/.gradle`, `~/.ivy2`, `~/.sbt`. Dependencies and
-  wrapper downloads your builds made stay there.
+- Build tool caches and settings: `~/.m2`, `~/.gradle`, `~/.ivy2`, `~/.sbt`, apart from the
+  toolchains entries above. Dependencies and wrapper downloads your builds made stay there.
 - System-wide settings, or other users' files.
 
 So after these three steps, your machine is as it was before jkit, apart from those caches your

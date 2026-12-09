@@ -38,9 +38,10 @@ This machine manages JDKs, Maven, Gradle and sbt with jkit (https://jkit-project
 Each shell command you run starts a new shell, so run builds through `jkit exec`, for example
 `jkit exec -- mvn verify` or `jkit exec jdk@17 -- java -version`, instead of `jkit use`.
 `jkit status --json` shows what is active and what the project file (jkit.toml) wants.
+Versions go after @ and vendors after a space: `jdk@21`, `jdk@21.0.5 zulu`.
 Exit code 3 means a version isn't installed: `jkit install jdk@17` installs it (ask first; it
-downloads). No jkit command prompts. Don't change the global default or pass
---allow-unverified unless asked.
+downloads; `--dry-run` shows what it would install). No jkit command prompts. Don't change the
+global default or pass --allow-unverified unless asked.
 ```
 
 <LinkCard title="Using jkit from AI agents" href="/guides/ai-agents/" description="The full guide: jkit exec, --json, exit codes, signals, and the AGENTS.md snippet." />

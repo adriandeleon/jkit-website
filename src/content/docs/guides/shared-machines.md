@@ -67,7 +67,9 @@ The same idea applies to project files. jkit ignores a `jkit.toml` (or `.sdkmanr
 `.tool-versions`, `.java-version`) that belongs to another user (other than root) or that every
 user can write to, or that sits in such a folder. The search for a project file also stops at a
 folder like that, so another user's `/tmp/jkit.toml` can't change your versions. `jkit status`,
-`jkit sync` and `jkit doctor` say when they ignored a file, and why.
+`jkit sync` and `jkit doctor` say when they ignored a file, and why. That includes a project file
+further up that the search didn't reach: in a `build/` folder a container made world-writable
+inside your project, they name the project's `jkit.toml` and the folder that stopped the search.
 
 To use a checkout that belongs to someone else (a shared `/srv/app` owned by a deploy user, say),
 name the file directly; an absolute `JKIT_PROJECT_FILE` is your own choice and skips the checks:

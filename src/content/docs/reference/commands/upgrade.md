@@ -29,6 +29,10 @@ are four lines. For each line it:
    [`jkit install`](/reference/commands/install/) does.
 3. Moves a global link that pointed at the line's previous newest build to the new one. A global
    link that points at another build stays where it is.
+4. Points the line's links in [`~/.jkit/current/`](/reference/files-and-folders/#current)
+   (`current/jdk/21`, `current/maven/3.9`) at the new build, and updates any
+   [toolchains files](/reference/commands/toolchains/) that list jkit's JDKs. An IDE or
+   `org.gradle.java.home` pointed at a `current/` link follows the upgrade.
 
 Things it doesn't do:
 
@@ -48,7 +52,9 @@ A line that fails (a download error, a missing checksum, a signature jkit can't 
 the exit code is then 1.
 
 When a line is up to date but the global link points at an older build of it, the "is up to date"
-line says so, with the `jkit use … --global` that moves it.
+line says so, with the `jkit use … --global` that moves it. If another jkit installed the new build
+while this one waited for it, the line says `is up to date (…, installed by another jkit just
+now)`, and the global link still moves to it.
 
 ## Options
 
@@ -88,7 +94,8 @@ warning: only a sha1 checksum is published for maven 3.8.9: it catches a broken 
 downloading maven 3.8.9 from repo.maven.apache.org
 upgraded maven@3.8: 3.8.8 → 3.8.9
   folder ~/.jkit/tools/maven/3.8.9 created
-  note: no signature jkit can check is published for maven 3.8.9; only its checksum was checked
+  link   ~/.jkit/current/maven/3.8 → ~/.jkit/tools/maven/3.8.9
+  note: no signature jkit can check is published for maven 3.8.9; only its sha1 checksum was checked, which catches a broken download, not a tampered one
   the old build stays: jkit remove maven@3.8.8
 ```
 
@@ -102,7 +109,7 @@ jkit upgrade jdk@21 zulu      # only Zulu 21
 jkit upgrade && jkit prune    # upgrade, then remove the superseded builds
 ```
 
-With nothing installed, it says `nothing installed yet · try: jkit search jdk`. A vendor name
+With nothing installed, it says `nothing installed yet · try: jkit install jdk@21 (jkit search jdk lists the others)`. A vendor name
 jkit doesn't know is an error, with a suggestion, rather than nothing to upgrade:
 
 ```console

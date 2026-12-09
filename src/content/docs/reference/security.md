@@ -47,8 +47,11 @@ follows jkit's [SECURITY.md](https://github.com/adriandeleon/jkit/blob/main/SECU
   publisher's signature checks out (Corretto, below). The installer itself refuses it, not only the
   commands that call it.
 - Checksums are fetched fresh for every download, never from the cache.
+- A download that broke off and went on from where it stopped (below) is checked on the whole
+  file, checksum and signature alike, as any other.
 - A build checked by its checksum alone says so (`checksum checked (sha256)`), as a signed one
-  says `signature checked: …`.
+  says `signature checked: …`. An older build of a publisher that signs, from before it signed,
+  names the checksum it was installed on (`only its sha256 checksum was checked`).
 
 A refused download says `… has no published checksum, so jkit can't check the download; nothing
 installed`, followed by the same command with `--allow-unverified` added. `jkit sync --dry-run`
@@ -75,6 +78,10 @@ Keys are tied to what they sign: a Temurin download signed by Amazon's key, or a
 by sbt's, doesn't count. Unlike a checksum, a signature shows who built the file, so it catches a
 compromised download source, mirror or foojay entry, not only tampering in transit.
 
+The keys are pinned, not fetched, so when a publisher starts signing with a new key, its builds
+are refused until a jkit release adds that key (`jkit self-update`): the trade-off for keys a
+compromised server can't swap.
+
 Only a key that may sign counts: its self-signature (for a subkey, its binding signature) must
 mark it for signing, it must be RSA of at least 2048 bits, EdDSA or ECDSA, and it must not have
 expired when it signed. So Guillaume Nodet's DSA-1024 primary key, which is in Maven's key file
@@ -98,7 +105,8 @@ What happens in each case:
   also stops the install. The checksum usually comes from the same server as the download, so
   whoever can replace one can replace both, and a missing signature is exactly what they would
   serve. `--allow-unverified` installs it anyway, on the checksum alone, marked unverified, and
-  says why. Expect this most from Maven: each release is signed by whichever Apache release
+  says why. For a key jkit doesn't know, the message suggests `jkit self-update` (it may be the
+  publisher's new key) or an earlier version. Expect this most from Maven: each release is signed by whichever Apache release
   manager cut it, so a release by someone new is refused until a jkit release adds their key
   (`jkit self-update`). A Maven mirror (`JKIT_SOURCES_MAVEN_URL`) that doesn't serve the `.asc`
   files is refused too. jkit pins the keys rather than fetching the KEYS file, because a file
@@ -186,12 +194,14 @@ Limits on what jkit fetches and unpacks:
 | What | Limit |
 | --- | --- |
 | Version lists and checksum files | 8 MB and two minutes; JSON at most a million tokens |
-| Downloads | 2 GB and three hours; given up on when they average under 32 KB/s |
+| Downloads | 2 GB and three hours; given up on when they average under 32 KB/s after their first two minutes, or stall (no data for a minute, or under 16 KB in a minute). [`JKIT_NETWORK_MIN_SPEED`](/reference/configuration/#network) changes the 32 KB/s and lifts the three hours |
 | Signature files | 64 KB; a link that serves more is cut off there |
 | An unpacked archive | 3 GB and 50,000 entries |
 
 A request given up on for time or speed isn't tried again. Network failures and server errors
-(5xx) are tried up to three times.
+(5xx) are tried up to three times. A download that breaks goes on from where it stopped, with an
+HTTP Range request, as long as the server named the file's version (an ETag or Last-Modified) and
+still serves that version; otherwise it starts again.
 
 Archives are checked before they are unpacked:
 
@@ -218,7 +228,8 @@ run. To keep another user from choosing them for you:
   that sits in such a directory. The search stops there, like git's `safe.directory`.
 - A project file that is a symbolic link counts only if it points to a file in its own folder or
   below.
-- `jkit status`, `jkit sync` and `jkit doctor` say when they ignored one, and why.
+- `jkit status`, `jkit sync` and `jkit doctor` say when they ignored one, and why, including a
+  project file further up that such a directory hid.
 - `jkit pin` and `jkit unpin` refuse to write through a project file that is a symbolic link.
 - Project files over 256 KiB are refused, and values that aren't plain text are skipped, since
   they are printed on every `cd`.
@@ -262,7 +273,8 @@ couldn't sign them. A release without a good signature is refused. Releases befo
   it is marked as the latest release.
 - **Homebrew, the apt repository and winget**: the command `jkit self-update` prints downloads
   nothing, so it needs no check. A jkit installed with Homebrew, apt, dnf or winget is left to that
-  tool.
+  tool. So is one from Nix or Scoop, or one in `/usr/bin` that dpkg and rpm don't own (pacman,
+  apk, a copy by hand): `jkit self-update` reports it as `other` instead of replacing it.
 - **The Windows `.msi`** (from 0.6.0): `jkit self-update` checks `SHA256SUMS.asc` first, and prints
   a PowerShell command that downloads the newer `.msi` into your `%TEMP%` and runs it only if
   `Get-FileHash` matches the SHA-256 the signed `SHA256SUMS` lists.
@@ -296,7 +308,7 @@ Each release on [GitHub](https://github.com/adriandeleon/jkit/releases/latest) h
   from which commit:
 
   ```bash
-  gh attestation verify jkit-0.6.0-linux-x64.tar.gz --repo adriandeleon/jkit
+  gh attestation verify jkit-0.7.0-linux-x64.tar.gz --repo adriandeleon/jkit
   ```
 
 - **A CycloneDX SBOM**, listing the libraries compiled in. It is made from the Linux x64 build: the

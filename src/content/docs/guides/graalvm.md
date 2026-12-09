@@ -117,6 +117,26 @@ $ jkit search jdk@21 graalvm-ce
 
 Only OpenJDK update numbers count for this, not GraalVM distributions' own release numbers.
 
+Two version details jkit takes care of:
+
+- **GraalVM CE's interim builds** are listed at foojay under a garbled Java version (25.4.4.1 for
+  25.0.4.1.1). jkit reads the version from the build's file name instead, skips GraalVM CE's
+  early-access dev builds, and `install`, `upgrade` and `search` agree on the newest build
+  (25.0.5.1, say).
+- **Oracle GraalVM `jdk@25`** is the LTS update (25.0.5.1), not the interim feature release
+  foojay lists under the same version.
+
+jkit 0.6.0 installed GraalVM CE 25.0.4.1 as 25.4.4.1. Such a build ranks below every real one, so
+`use`, `exec`, `prune`, the `current/` links and the toolchains files take a real build first.
+`jkit doctor` points it out and prints the commands that replace it: `jkit upgrade` if you have
+no real build of that release, `jkit use … --global` if it is the global default, then
+`jkit remove` with its exact version:
+
+```bash
+jkit upgrade jdk@25 graalvm-ce
+jkit remove jdk@25.4.4.1 graalvm-ce
+```
+
 To change the default GraalVM vendor:
 
 ```bash

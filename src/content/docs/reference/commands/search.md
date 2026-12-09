@@ -27,7 +27,7 @@ What it shows depends on the arguments:
 | --- | --- |
 | `jkit search jdk` | A table: one row per vendor, one column per feature release, `✓` where the vendor has a build |
 | `jkit search jdk zulu` | The same table, with that vendor first and marked `*` |
-| `jkit search jdk@21` | The newest matching build from each vendor |
+| `jkit search jdk@21` | The newest matching build from each vendor (by version, not the order foojay lists them in) |
 | `jkit search jdk@21 zulu` | Every matching build from that vendor, newest first |
 | `jkit search maven` (or `gradle`, `sbt`) | Every version, grouped by minor release, up to 8 per line |
 | `jkit search maven@3.9` | Only the versions that match |
@@ -49,11 +49,15 @@ version lists), so the table only promises what install will do:
   each release. `jkit search jdk@21` says where the newest is (`↓ behind: newest 21 is 21.0.13.1+5`).
   Only OpenJDK update numbers count: GraalVM distributions' own release numbers (Gluon 21.2,
   GraalVM CE 25.4) don't.
-- A blank cell (or `no direct download` for `jdk@21`) means foojay lists the release but has no
-  build jkit can download, such as Oracle 11.
+- A blank cell (or `– no direct download` for `jdk@21`) means foojay lists the release but has no
+  build jkit can download, such as Oracle 11, or only one from a host jkit would refuse to
+  download it from.
 
 If the lookup fails, or isn't cached with `--offline`, the build is listed as before, without a
-mark. The first `jkit search jdk` of the day takes a few seconds while it looks the builds up.
+mark. The first `jkit search jdk` of the day takes a few seconds while it looks the builds up; on
+a terminal it shows a count meanwhile (`looking up builds at foojay: 37 / 211`), on stderr, and
+erases it when done. Like the download progress, it is left out when stderr isn't a terminal, so
+`jkit search jdk 2>log` keeps it out of the log.
 
 The JDK table puts maintained releases first and releases that reached their end of life after
 them; `‾‾` under a number marks a long-term-support (LTS) release. Your default vendor is the
@@ -63,8 +67,10 @@ A vendor name is checked against foojay's list first, so a typo gets a suggestio
 empty result (exit code 2).
 
 When nothing matches, it says so and what to search for instead (`no jdk build matches
-jdk@21.0.99`, then `jkit search jdk lists the versions there are`). When only pre-releases match,
-it says to add `--pre`:
+jdk@21.0.99`, then `jkit search jdk lists the versions there are`). When a vendor has no build of
+a release at all, it points to the releases that vendor has (`no graalvm-ce jdk build matches
+jdk@26`, then `jkit search jdk graalvm-ce lists the releases it has`). When only pre-releases
+match, it says to add `--pre`:
 
 ```console
 $ jkit search maven@4

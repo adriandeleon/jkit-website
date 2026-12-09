@@ -61,6 +61,10 @@ file pins.
   be edited by hand.
 - **`JKIT_PROJECT_FILE` set but empty**, which turns project files off; use `--here`.
 - **`--fx` on Maven, Gradle or sbt**, which have no JavaFX builds.
+- **A vendor in the version**, as SDKMAN writes it: `jkit pin jdk@21.0.5-amzn` is refused with
+  `jdk@21.0.5 corretto` as the hint (exit code 2), since the vendor goes after the version, with a
+  space. A project file written that way by hand is skipped with a warning; see
+  [Project files](/reference/project-files/).
 
 ## Options
 
@@ -121,7 +125,7 @@ jkit pin jdk@21 --here           # a jkit.toml in this folder, not the one above
 | --- | --- |
 | `0` | Pinned, or the file already pinned exactly that. |
 | `1` | No such version, no tool active to pin, a format jkit doesn't write, a symbolic link, a layout it can't edit safely. |
-| `2` | Unknown tool or vendor, a version that isn't one, or a vendor on Maven, Gradle or sbt. |
+| `2` | Unknown tool or vendor, a version that isn't one (also with a vendor in it: `jdk@21-zulu`), or a vendor on Maven, Gradle or sbt. |
 
 ## JSON
 

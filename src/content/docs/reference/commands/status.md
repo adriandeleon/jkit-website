@@ -35,12 +35,18 @@ doesn't have what jkit would pick, an indented second line says why and which co
 | `not set` | No `*_HOME` for this tool |
 
 Tools that are neither active nor installed are left out. A tool that is installed but chosen
-nowhere gets a hint with the `jkit use … --global` command for it. For an `outside` JDK, the
-version comes from its `release` file.
+nowhere gets a hint with the `jkit use … --global` command for it, naming a release rather than an
+early-access build. For an `outside` JDK, the version comes from its `release` file.
+
+A release pin never picks an early-access build: with only `25-ea+30` installed, `jdk = "25"` is
+not installed, and the hint adds how to pin the early-access build instead (`jkit pin jdk@25-ea`).
 
 Under the tools, `jkit status` names the project file it found (`project: ~/src/app (jkit.toml)`)
-and its warnings, or says why it ignored one (another user's folder, a world-writable file), or
-shows the error if the file is broken.
+and its warnings, or says why it ignored one (another user's folder, a world-writable file, or a
+file above a folder like that, past which jkit doesn't look), or shows the error if the file is
+broken. With a `jkit.toml` in a folder, jkit doesn't read that folder's `.sdkmanrc`,
+`.tool-versions` or `.java-version`; each of their pins the `jkit.toml` doesn't repeat gets a
+warning with the `jkit pin …` that keeps it.
 
 ## Options
 
@@ -77,7 +83,7 @@ Without the hook, a pin that is installed doesn't send you to `jkit sync` (which
 $ jkit status
 jdk      -                       not set
 maven    -                       not set
-         jkit.toml wants maven 3.9.16; this shell has none and no jkit hook to switch it: run one command with it: jkit exec -- <command>, or load it in new shells: jkit hook --install
+         jkit.toml wants maven 3.9.16; this shell has none; no jkit hook here to switch it (load it in new shells: jkit hook --install), or for one command: jkit exec -- <command>
 project: ~/src/app (jkit.toml)
 the global jdk isn't applied: the jkit hook isn't loaded; load it in new shells: jkit hook --install
 ```
@@ -104,7 +110,8 @@ jdk      17.0.21.1+2 zulu        shell
 | --- | --- |
 | `<file> wants <tool> <version>; this shell has …: jkit sync` | Run `jkit sync` (or enable auto-switch). |
 | `<file> wants <tool> <version>, not installed: jkit sync` | `jkit sync` installs it. |
-| `<file> wants …; this shell has none and no jkit hook to switch it` | Run the command through `jkit exec`, or `jkit hook --install`. |
+| `<file> wants …; this shell has none; no jkit hook here to switch it` | `jkit hook --install` (or open a new shell, if it is installed), or run the command through `jkit exec`. |
+| `<file> wants jdk 25, not installed: jkit sync; or, to use the early-access build 25-ea+30 that is installed: jkit pin jdk@25-ea` | `jkit sync` installs a release of 25; or pin the early-access build. |
 | `… isn't applied: the jkit hook isn't loaded` | `jkit hook --install`, then open a new shell. |
 | `… isn't applied in this shell yet: open a new shell` | The hook is loaded, but this shell started before the default was set. |
 | `… is set outside jkit and wins over the global …` | Remove the export from your shell profile. |

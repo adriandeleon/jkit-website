@@ -47,7 +47,9 @@ To switch the current interactive shell to the project's versions, use
 
 A project pin with no matching install is an error (exit code 3), with the command that installs
 it, so a CI step never runs with half an environment. Add `--no-project` to ignore the project
-file. A global link whose install is gone is skipped with a warning.
+file. A release pin never matches an early-access build: with only `25-ea+30` installed,
+`jdk = "25"` is not installed, and the hint adds how to pin the early-access build instead
+(`jkit pin jdk@25-ea`). A global link whose install is gone is skipped with a warning.
 
 On any failure jkit env also prints `false` on stdout (`throw '…'` for `pwsh` and `powershell`),
 so `eval "$(jkit env)"` fails too and a `set -e` script stops there. With `--json` the error is in
@@ -77,7 +79,9 @@ your user environment to jkit's global links, and puts their `bin` folders first
 `PATH`. Then cmd.exe, IDEs and programs started from Explorer get the global versions too, not
 only a hooked PowerShell, and a later `jkit use … --global` reaches new programs with no further
 change. Each change is printed, a value it replaces included; the rest of `PATH` stays exactly as
-it was, `%VAR%`s and all. Programs already running, this shell included, keep what they have.
+it was, `%VAR%`s and all. An entry or a `JAVA_HOME` written with `%USERPROFILE%`
+(`%USERPROFILE%\.jkit\global\jdk\bin`) counts as jkit's own, so it isn't added twice or saved
+off as yours. Programs already running, this shell included, keep what they have.
 
 A `*_HOME` of your own that it replaces is kept in `JKIT_SAVED_<TOOL>` (`JKIT_SAVED_JDK`, …); a
 value it replaces that is one of jkit's own installs isn't kept. `jkit env --uninstall` removes only

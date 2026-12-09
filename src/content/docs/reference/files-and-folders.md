@@ -5,7 +5,8 @@ description: The layout of ~/.jkit, what each file and folder holds, JKIT_HOME a
 
 Everything jkit installs and remembers lives in one folder, `~/.jkit`. This page describes what is
 in it, so you can point an IDE at the right path, back it up, clean it, or move it. Outside that
-folder, jkit only touches the marked block `jkit hook --install` adds to your shell's startup file.
+folder, jkit touches only the few files [listed below](#outside-jkit), such as the marked block
+`jkit hook --install` adds to your shell's startup file.
 
 ## Layout
 
@@ -29,6 +30,14 @@ folder, jkit only touches the marked block `jkit hook --install` adds to your sh
 │   ├── jdk → ../tools/jdk/21.0.13.1+2-temurin
 │   ├── maven → ../tools/maven/3.9.16
 │   ├── gradle, sbt, graalvm             when set
+├── current/                             a link per release to its newest build
+│   ├── jdk/
+│   │   ├── 21 → ../../tools/jdk/21.0.13.1+2-temurin
+│   │   ├── 21-temurin → ../../tools/jdk/21.0.13.1+2-temurin
+│   │   └── 21-zulu-fx → ../../tools/jdk/21.0.9+10-zulu-fx
+│   ├── maven/3.9 → ../../tools/maven/3.9.16
+│   ├── gradle/8.14 → ../../tools/gradle/8.14.3
+│   └── sbt/1 → ../../tools/sbt/1.12.15
 ├── index/                               cached version lists
 │   └── 04a1be13e0e3f799864b70a3.cache
 ├── tmp/                                 work folders of installs in progress
@@ -98,6 +107,34 @@ anything that follows the link follows `jkit use … --global` without a restart
 
 Point an IDE or a tool that needs a fixed path at `~/.jkit/global/jdk`. See
 [IDEs](/guides/ides/).
+
+### `current/`
+
+One link per release, pointing at its newest installed build. A tool that needs a fixed path to one
+release (an IDE's JDK, `org.gradle.java.home`, a script) can name one, and `jkit upgrade` and
+`jkit prune` don't break it.
+
+| Link | Points at |
+| --- | --- |
+| `current/jdk/21` | The newest plain 21 from `config.toml`'s default vendor, else the newest plain 21 from any vendor (a GraalVM build only when there is no other) |
+| `current/jdk/21-zulu` | Zulu's newest plain 21 (one per vendor you have a 21 from) |
+| `current/jdk/21-zulu-fx` | Zulu's newest JavaFX 21 |
+| `current/maven/3.9` | The newest Maven 3.9.x |
+| `current/gradle/8.14` | The newest Gradle 8.14.x |
+| `current/sbt/1` | The newest sbt 1.x |
+
+- `install`, `upgrade`, `remove`, `prune`, `sync` and `config set jdk.vendor` keep the links
+  current and print each one they change. The first command that makes `current/` links every
+  release you have at once, and says so in one line.
+- On Linux and macOS these are relative symbolic links, like those in `global/`.
+- `jkit doctor` warns about a link that went out of date, and `jkit prune --links` fixes only
+  those.
+- GraalVM builds get links here too, under `jdk/` (`current/jdk/25-graalvm-ce`).
+- Early-access builds get no link.
+- Links and files of your own in `current/` are left alone: jkit only touches a link into its
+  `tools/` under exactly the name it gives that build.
+- `JKIT_JDK_VENDOR` doesn't move `current/jdk/21`: the links are shared by every shell, so only
+  `config.toml` decides.
 
 ### `index/`
 
@@ -189,11 +226,12 @@ jkit changes nothing outside its home except:
 | --- | --- |
 | A marked block in `~/.bashrc`, `~/.zshrc` (or `$ZDOTDIR/.zshrc`), or the file `~/.config/fish/conf.d/jkit.fish` | `jkit hook --install`; `--uninstall` takes it out |
 | `jkit.toml` in your project | `jkit pin`, `jkit unpin` |
-| The jkit binary itself | `jkit self-update`, for a jkit installed from a release archive |
+| jkit's entries in `~/.m2/toolchains.xml` and in `~/.gradle/gradle.properties` (or `$GRADLE_USER_HOME/gradle.properties`) | [`jkit toolchains --maven` or `--gradle`](/reference/commands/toolchains/); after that, `install`, `upgrade`, `remove`, `prune` and `sync` keep them current; `--remove` takes them out |
+| The jkit binary itself, and `jkit.old` beside it | `jkit self-update`, for a jkit installed from a release archive; it keeps the old binary as `jkit.old` until the next update (on Windows, `jkit.exe.old`) |
 | A temporary file in `$TMPDIR` (or `/tmp`), deleted right after | Each run of `jkit` through the shell hook's function |
 | Your user environment variables (`HKCU\Environment`) | Windows only: `jkit env --install`; `--uninstall` takes out what it set |
 
-Startup files, `jkit.toml` and `config.toml` are written atomically: through a `*.jkit-tmp` file
+Startup files, `jkit.toml`, the toolchains files and `config.toml` are written atomically: through a `*.jkit-tmp` file
 next to them, then renamed over the original, keeping its permissions, owner and encoding (on
 Windows, a file another program has open is retried, then written in place). A
 symlinked startup file stays a symlink (the change goes to what it links to), and a read-only file
@@ -219,9 +257,9 @@ The layout is the same, under `%USERPROFILE%\.jkit` (or `JKIT_HOME`):
 └── config.toml
 ```
 
-- Global links are directory junctions (made with `mklink /J`), which need no administrator
-  rights or Developer Mode. Next to each, a `.<tool>.target` file records its target, so jkit can
-  report a junction whose target is gone.
+- Global links, and those in `current\`, are directory junctions (made with `mklink /J`), which
+  need no administrator rights or Developer Mode. Next to each, a `.<name>.target` file records
+  its target, so jkit can report a junction whose target is gone.
 - JDK downloads are `.zip` files rather than `.tar.gz`.
 - There are no POSIX owners on Windows, so the ownership checks above don't apply; your user
   profile's default permissions protect the folder.

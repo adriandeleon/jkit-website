@@ -74,7 +74,9 @@ version on a line counts, and `system`, `ref:` and `path:` are skipped. Corretto
 numbering, Semeru's `_openj9-…` suffix, Mandrel's `mandrel-<release>-java<N>` and `-javafx` read
 too; `-jre`, `-lite` and `-musl` ids are pinned as the vendor's full JDK, with a warning. A Zulu
 release number such as `zulu-21.38.21` pins only the major, with a warning; write the Java version
-(`zulu-21.0.5`) to be exact.
+(`zulu-21.0.5`) to be exact. Versions are prefixes, as mise reads them (`gradle 8` is the newest
+8.x). A `.java-version` holding a name such as `temurin-21`, as mise writes it, is read the same
+way.
 
 ```text title=".tool-versions"
 java temurin-21.0.5+11.0.LTS

@@ -58,6 +58,12 @@ What changes:
 - **A global default moves along.** If `~/.jkit/global/jdk` pointed at the newest build of that
   line, it now points at the new one. A global default you deliberately set to an older build
   stays.
+- **The release links move along.** `~/.jkit/current/jdk/21` (and `21-temurin`,
+  `current/maven/3.9`, …) now point at the new build, so an IDE or a `gradle.properties` that
+  names one follows. See [IDEs](/guides/ides/).
+- **Toolchains files follow.** If you ran `jkit toolchains --maven` or `--gradle`, the new JDK is
+  added to `~/.m2/toolchains.xml` or `gradle.properties`. See
+  [Build tools](/guides/build-tools/#gradle-toolchains).
 - **This shell doesn't change.** A shell that chose the old build with `jkit use` keeps it, and
   `jkit upgrade` prints the `jkit use` command to switch it.
 - **Projects follow on their own** if they pin a prefix (`jdk = "21"` takes the newest installed
@@ -115,6 +121,11 @@ exact pin to a build it removed gets it back with `jkit sync` there (a download)
 A build it can't remove (on Windows, one an IDE or a Gradle daemon holds open) is a warning, and
 the rest are still removed; `freed` counts only what was.
 
+After a removal, the links in `~/.jkit/current/` point at the newest build left, and the
+toolchains files `jkit toolchains` wrote drop the removed JDK, so an IDE or Gradle pointed at
+`current/jdk/21` keeps working. If `jkit doctor` says a `current/` link is out of date,
+`jkit prune --links` fixes only the links and removes nothing.
+
 To remove one particular build instead, use `jkit remove`:
 
 ```bash
@@ -122,8 +133,9 @@ jkit remove jdk@17.0.13 zulu
 jkit remove jdk@17 zulu --all      # every Zulu 17
 ```
 
-`jkit remove` refuses a build that is global or chosen in this shell unless you add `--force`,
-and warns (but goes ahead) when the project here pins it.
+`jkit remove` refuses a build that is global, chosen in this shell, or used by a running program
+(a java, a Gradle daemon, `mvn`) unless you add `--force`, and warns (but goes ahead) when the
+project here pins it.
 
 ## Updating jkit itself
 
@@ -143,9 +155,12 @@ What it does depends on how you installed jkit:
 | winget | prints `winget upgrade AdrianDeLeon.jkit` |
 | the Windows `.msi` | prints a PowerShell command that downloads the newer `.msi`, checks it against the signed `SHA256SUMS`, and installs it for the same users (just you, or all users) |
 | a `.tar.gz` or `.zip` from the releases | replaces the binary in place |
+| Nix, Scoop, or a copy in `/usr/bin` that no package owns | nothing: says to update it the way it was installed |
 
 For a package manager, it only prints the command, because replacing a file that a package
-manager owns would confuse it. Run the command it prints. For an `.rpm` or `.deb` installed from a
+manager owns would confuse it. Run the command it prints. A jkit it can't place (one from Nix or
+Scoop, or one in `/usr/bin` that dpkg and rpm don't own, such as from pacman or apk) is left
+alone too. For an `.rpm` or `.deb` installed from a
 file, or the `.msi`, jkit first checks that the release's `SHA256SUMS` is signed by jkit's release
 key, since dnf and apt don't check the signature of a package given as a file or URL.
 
@@ -154,6 +169,14 @@ jkit's release key, which is built into jkit; a release without a good signature
 then downloads the archive for your platform, checks it against that `SHA256SUMS`, checks that the new binary runs (`jkit --version`), and only then
 replaces the old one. If any step fails, nothing changes. It needs write access to the folder jkit
 is in: run it as the user who owns that folder, or move jkit to a folder on `PATH` that you own.
+
+On Linux and macOS the old binary stays as `jkit.old` next to the new one until the next
+`self-update` replaces it. To go back, move it over the new one; jkit prints the command:
+
+```bash
+mv ~/.local/bin/jkit.old ~/.local/bin/jkit
+```
+
 On Windows the old binary is kept as `jkit.exe.old` until the next `self-update` deletes it.
 
 `jkit self-update` only moves to full releases, even when a pre-release is marked as the latest

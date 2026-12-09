@@ -13,6 +13,20 @@ better choice. It's for developers and teams deciding what to use.
 
 ## The case for jkit
 
+**Nothing changes out of sight.** Every command that changes something prints each folder, link,
+file and variable it touched, and what that means for this shell and new ones. Outside `~/.jkit`
+it writes only [a few listed files](/reference/files-and-folders/#outside-jkit), and only a few
+listed commands go online ([which](/help/faq/#does-jkit-phone-home-or-collect-telemetry)):
+
+```console
+$ jkit use jdk@17 zulu
+using jdk 17.0.21.1+2 zulu in this shell
+  set    JKIT_SHELL_JDK=~/.jkit/tools/jdk/17.0.21.1+2-zulu
+  set    JAVA_HOME=~/.jkit/tools/jdk/17.0.21.1+2-zulu
+  PATH   + ~/.jkit/tools/jdk/17.0.21.1+2-zulu/bin
+  only this shell; for new shells too: jkit use jdk@17.0.21.1+2 zulu --global
+```
+
 **One native binary.** jkit is a single program built with GraalVM native image. It doesn't need a
 JDK, bash, curl or unzip to run. The same tool runs on Linux (Alpine and other musl systems too,
 on x64), macOS and Windows (Windows is a preview).
@@ -26,18 +40,6 @@ updates behind other vendors' marked as behind. Maven, Gradle and sbt are handle
 **Three scopes, one clear rule.** A version can be chosen for this shell (`jkit use`), for a
 project (`jkit.toml`, written by `jkit pin`) or globally (`jkit use … --global`). The narrower one
 wins: shell, then project, then global. `jkit status` tells you which one applied and why.
-
-**It says what it changed.** Every command that changes something prints each folder, link,
-file and variable it touched, and what that means for this shell and new ones:
-
-```console
-$ jkit use jdk@17 zulu
-using jdk 17.0.21.1+2 zulu in this shell
-  set    JKIT_SHELL_JDK=~/.jkit/tools/jdk/17.0.21.1+2-zulu
-  set    JAVA_HOME=~/.jkit/tools/jdk/17.0.21.1+2-zulu
-  PATH   + ~/.jkit/tools/jdk/17.0.21.1+2-zulu/bin
-  only this shell; for new shells too: jkit use jdk@17.0.21.1+2 zulu --global
-```
 
 **Checksums required, signatures checked.** Every download is checked against the checksum its
 source publishes before anything is unpacked, and a download without one is refused unless you
@@ -58,6 +60,14 @@ See [AI agents](/guides/ai-agents/) and [CI](/guides/ci/).
 **Try it without converting a repository.** jkit reads `.sdkmanrc`, `.tool-versions` and
 `.java-version` as they are, and never writes them. Your teammates can keep their tools while you
 try jkit on the same project.
+
+**Works with Gradle and Maven toolchains, and IDEs.** Toolchains pick the JDK a build compiles and
+tests with. They don't put `java` on your `PATH` or set `JAVA_HOME` for your shell, scripts,
+`jshell` or an IDE's terminal; jkit does. The two work together: `jkit toolchains --gradle` lists
+jkit's JDKs in `~/.gradle/gradle.properties`, so Gradle uses them instead of downloading its own,
+and `--maven` lists them in `~/.m2/toolchains.xml`; jkit keeps both current as JDKs come and go.
+An IDE pointed at `~/.jkit/current/jdk/21` keeps working after `jkit upgrade` and `jkit prune`. See
+[build tools](/guides/build-tools/#gradle-toolchains) and [IDEs](/guides/ides/).
 
 ## How it compares
 

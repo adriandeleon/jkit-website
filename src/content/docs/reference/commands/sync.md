@@ -11,8 +11,7 @@ or after someone changes its `jkit.toml`.
 ## Usage
 
 ```text
-jkit sync [-hV] [--allow-unverified] [--dry-run] [--json] [--offline]
-          [--refresh]
+jkit sync [-hnV] [--allow-unverified] [--json] [--offline] [--refresh]
 ```
 
 ## What it does
@@ -21,11 +20,15 @@ jkit sync [-hV] [--allow-unverified] [--dry-run] [--json] [--offline]
    `.sdkmanrc`, `.tool-versions` and `.java-version`. See
    [which file applies](/reference/project-files/#which-file-applies). Warnings about entries it
    skipped go to stderr. When a file pins a tool but jkit can't read that pin (`maven = 3.10`,
-   which TOML reads as 3.1, or a version that isn't one), sync fails and installs nothing.
+   which TOML reads as 3.1, or a version that isn't one), sync fails and installs nothing. A
+   project file above a folder another user owns or every user can write to is ignored, and sync
+   says which and why.
 2. **For each pinned tool**, uses a matching install if there is one (your default vendor's first,
    when the pin names none). Otherwise it downloads and installs the newest matching build, from
    the pin's vendor or else your default vendor, exactly as [`jkit install`](/reference/commands/install/)
-   would. A pin to an exact pre-release installs it without `--pre`.
+   would. A pin to an exact pre-release installs it without `--pre`. A release pin never picks an
+   early-access build: with only `25-ea+30` installed, `jdk = "25"` wants a release of 25, and the
+   hint says how to pin the early-access build instead (`jkit pin jdk@25-ea`).
 3. **Switches this shell** to the pinned versions through the [shell hook](/reference/shell-hook/):
    each tool's `*_HOME` and `PATH`, recorded in `JKIT_PROJECT_<TOOL>`. A tool you chose in this
    shell with `jkit use` keeps winning until `jkit reset <tool>`, and jkit says so. A tool an
@@ -35,7 +38,10 @@ Without the hook it only installs, and says the shell is unchanged; then use
 [`jkit exec`](/reference/commands/exec/), or `eval "$(jkit env)"`.
 
 `jkit sync` never changes the global defaults, and installs from it never become the default:
-unlike `jkit install`, the first install of a tool by `sync` doesn't set its global link.
+unlike `jkit install`, the first install of a tool by `sync` doesn't set its global link. Like
+`install`, it updates the links in [`~/.jkit/current/`](/reference/files-and-folders/#current) and
+any [toolchains files](/reference/commands/toolchains/) that list jkit's JDKs; a dry run names the
+toolchains files it would update.
 
 A download with no published checksum, or whose publisher's signature can't be checked, is
 refused unless you pass `--allow-unverified`, so cloning a repository can't make jkit install
@@ -50,7 +56,7 @@ auto-switch.
 
 | Option | Description |
 | --- | --- |
-| `--dry-run` | Only list what would be installed; install nothing and don't change the shell. |
+| `-n`, `--dry-run` | Only list what would be installed; install nothing and don't change the shell. |
 | `--allow-unverified` | Install pins even when a download has no published checksum, or its publisher's signature can't be checked. |
 | `--offline` | Never contact the network; use cached version lists only. Missing pins then fail. |
 | `--refresh` | Fetch version lists again instead of using the cache. |

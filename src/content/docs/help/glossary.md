@@ -27,6 +27,13 @@ A short fingerprint of a file, such as a SHA-256 hash, published next to a downl
 the same fingerprint of what it downloaded and refuses the install when they differ. See
 [security](/reference/security/).
 
+## Current link
+
+A link in `~/.jkit/current/` that points at the newest installed build of one release:
+`current/jdk/21`, `current/jdk/21-zulu`, `current/maven/3.9`. jkit moves it when you upgrade, so an
+IDE or Gradle setting that names it keeps working after `jkit upgrade` and `jkit prune`. See
+[files and folders](/reference/files-and-folders/#current).
+
 ## Feature release
 
 A Java version numbered by its first number: 21, 22, 25. One comes out every six months, and some
@@ -117,6 +124,13 @@ A cryptographic stamp a publisher makes on a file with a private key. Unlike a
 [checksum](#checksum), it shows who built the file. jkit checks OpenPGP signatures for Temurin,
 Microsoft and Corretto JDKs, Maven 3.9.0 and later, and sbt, with keys built into jkit. See
 [security](/reference/security/).
+
+## Toolchains
+
+Gradle's and Maven's way of choosing the JDK a build compiles and tests with, separate from the
+JDK the build tool itself runs on. Gradle finds JDKs through `~/.gradle/gradle.properties`, Maven
+through `~/.m2/toolchains.xml`; `jkit toolchains` lists jkit's JDKs in them. See
+[build tools](/guides/build-tools/#gradle-toolchains).
 
 ## Vendor
 

@@ -42,7 +42,9 @@ different. It describes SDKMAN as its documentation and source stood in November
 
 SDKMAN's identifiers put the vendor in the version (`21.0.5-tem`); jkit takes the vendor as a
 separate word (`jdk@21.0.5 temurin`) and lets you leave the version short: `jdk@21` means the
-newest 21.
+newest 21. Typed the SDKMAN way, jkit says so and gives the form that works: `jkit use jdk 21` hints
+`jdk@21`, `jdk@21.0.5-tem` hints `jdk@21.0.5 temurin`, and SDKMAN's command words get jkit's
+command (`jkit uninstall` points to `jkit remove`, `jkit current` to `jkit status`).
 
 ## The differences that matter
 
@@ -72,8 +74,10 @@ newest 21.
 
 jkit reads `.sdkmanrc` as it is, and never writes it. SDKMAN's vendor suffixes map to jkit's
 vendors (`tem` temurin, `amzn` corretto, `librca` liberica, `ms` microsoft, `graalce` graalvm-ce,
-and so on), and `21.0.5.fx-zulu` means a JavaFX build. Candidates jkit doesn't manage, such as
-`kotlin`, are skipped with one warning.
+and so on), `21.0.5.fx-zulu` means a JavaFX build, and Mandrel's and Liberica NIK's release ids
+(`24.1.1.r23-mandrel`) are read too. Maven, Gradle and sbt versions are exact, as SDKMAN reads
+them: `gradle=8.10` is 8.10, not 8.10.2. Candidates jkit doesn't manage, such as `kotlin`, are
+skipped with one warning.
 
 ```properties title=".sdkmanrc"
 java=21.0.5-tem

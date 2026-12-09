@@ -58,6 +58,11 @@ on the [install page](/start/install/).
 ## Why jkit
 
 <CardGrid>
+  <Card title="Nothing changes quietly" icon="information">
+    Every variable, `PATH` entry, link and file a command touches is printed, even when the shell
+    switches JDK on `cd`. Outside `~/.jkit` it writes only a few
+    [listed files](/reference/files-and-folders/#outside-jkit).
+  </Card>
   <Card title="One native binary" icon="rocket">
     No JDK, no bash scripts, no plugins. It starts in milliseconds and runs the same way on Linux,
     macOS and Windows.
@@ -68,11 +73,8 @@ on the [install page](/start/install/).
   </Card>
   <Card title="Shell, project or global" icon="setting">
     `jkit use` for this shell, a `jkit.toml` for the project, `--global` for everything else.
-    One clear order between them, and `jkit status` says which one won.
-  </Card>
-  <Card title="Nothing changes quietly" icon="information">
-    Every variable, `PATH` entry, link and file a command touches is printed, even when the shell
-    switches JDK on `cd`.
+    One clear order between them, and `jkit status` says which one won. IDEs and Gradle or Maven
+    toolchains can use the same JDKs, and keep up when you upgrade.
   </Card>
   <Card title="Checked downloads" icon="approve-check">
     HTTPS only, checked against the publisher's checksum, and for Temurin, Microsoft, Corretto,

@@ -139,8 +139,10 @@ still wins in that project; jkit notes that when you run it.
 jkit starts in the current folder and walks up. The first folder that has a project file is the
 project:
 
-- In that folder, `jkit.toml` wins. `.jkit.toml` is the same format, for those who want it
-  hidden; if both are there, `jkit.toml` wins.
+- In that folder, `jkit.toml` wins, and is the only file read: the folder's `.sdkmanrc`,
+  `.tool-versions` and `.java-version` aren't. Each of their pins that the `jkit.toml` doesn't
+  repeat gets one warning, with the `jkit pin …` that keeps it. `.jkit.toml` is the same format,
+  for those who want it hidden; if both are there, `jkit.toml` wins.
 - With no `jkit.toml`, jkit reads `.sdkmanrc`, `.tool-versions` and `.java-version` together,
   the earlier one in that list winning per tool.
 - Below your home folder, the search stops at `$HOME`, which is still checked, so a
@@ -175,7 +177,10 @@ jkit reads these so existing repositories work unchanged. It never writes them:
 | `.java-version` (jEnv and others) | `17`, `1.8`, `temurin64-21.0.5` | jdk 17 (any vendor), jdk 8, jdk 21.0.5 temurin |
 
 SDKMAN's vendor suffixes, asdf's vendor names and jEnv's names are mapped to jkit's; tools jkit
-doesn't manage (kotlin, node, …) are skipped with one warning. When a folder has several of these
+doesn't manage (kotlin, node, …) are skipped with one warning. Maven, Gradle and sbt versions in
+`.sdkmanrc` are exact, as SDKMAN reads them (`gradle=8.10` is 8.10, not 8.10.2); in `jkit.toml`
+and `.tool-versions` they are prefixes. A `.java-version` can also hold a `.tool-versions` name
+(`temurin-21`), as mise writes it. When a folder has several of these
 files, the first one in the table that mentions a tool decides it, even when jkit can't read that
 entry: `jkit sync` then fails, installing nothing, rather than take a later file's pin. The full
 mapping is in [Project files](/reference/project-files/), and [Migrating](/guides/migrating/)
@@ -204,7 +209,17 @@ build, and `jkit upgrade` doesn't move the project (it installs newer builds bes
 
 A pin without a vendor prefers your default vendor and otherwise takes the newest match from any
 vendor, so the file works on machines with different defaults. `jkit sync` installs a missing
-version from your default vendor. Name a vendor when it matters.
+version from your default vendor. Name a vendor when it matters, in `vendor`: a vendor written
+into the version, as SDKMAN does (`jdk = "21-zulu"`), is skipped with a warning that gives the
+form to write (`jdk = { version = "21", vendor = "zulu" }`).
+
+Two pins are refused on purpose:
+
+- `lts` is skipped with a warning: it moves when a new LTS comes out, so teammates would get
+  different JDKs. `jkit pin jdk@lts` writes the newest LTS's number instead.
+- A release version never matches an early-access build: `jdk = "25"` needs a release of 25,
+  even with `25-ea+30` installed. jkit says when an early-access build is there; pin it with
+  `jkit pin jdk@25-ea`.
 
 ## Permissions: when a project file is ignored
 
@@ -223,6 +238,11 @@ $ jkit status
 ...
 project: none (ignoring /mnt/c/src/app/jkit.toml: every user can write to the folder)
 ```
+
+The search also stops at such a folder when it has no project file of its own, such as a
+`build/` folder a container made inside your project. The project's `jkit.toml` further up then
+doesn't apply there, and the same commands name it: `ignoring /home/you/src/app/jkit.toml: jkit
+doesn't look above /home/you/src/app/build, because every user can write to the folder`.
 
 This often happens on WSL's `/mnt/c`, SMB shares and Docker bind mounts, where every file looks
 world-writable. Fix the mount options or permissions (for a folder you own, `chmod o-w` on it),
