@@ -121,6 +121,10 @@ jkit use jdk@17 zulu
 jkit use jdk@21 corretto --global
 ```
 
+Neither goes anywhere else. `jkit use jdk 21`, as `sdk use java 21` reads, and a vendor inside
+the version, as in SDKMAN's ids (`jdk@21.0.5-amzn`), are usage errors (exit code 2) that print
+the form to use: `jdk@21`, `jdk@21.0.5 corretto`.
+
 Without a vendor, `jkit use`, `jkit exec` and `jkit remove` look only at your **default vendor**
 (Temurin unless you changed it). They don't fall back to another vendor; they say which ones you
 have instead:
@@ -245,8 +249,8 @@ jkit list          # everything installed; which is global and which this shell 
 Programs started from your desktop (IntelliJ IDEA, VS Code, Eclipse) don't run your shell's
 startup file, so they never see `jkit use`. Point them at `~/.jkit/global/jdk` (or the global
 link of another tool): it follows `jkit use … --global`, so the IDE moves when you change the
-default. For a project-specific JDK, point the IDE at the install folder under
-`~/.jkit/tools/jdk/`. See [IDEs](/guides/ides/).
+default. For a project's release, point the IDE at its link in `~/.jkit/current/jdk/` (`21`,
+`17-zulu`), which follows `jkit upgrade` within that release. See [IDEs](/guides/ides/).
 
 ## PowerShell and Windows
 

@@ -20,7 +20,8 @@ jkit use [-hV] [--fx] [--global] [--json] <tool>[@version] [<vendor>]
 default vendor. Builds from other vendors don't count, even if they match the version; when
 nothing matches, it exits with code 3 and names the other vendors you have it from. Plain builds
 win over JavaFX builds unless you pass `--fx`. `@lts` means the newest LTS release you have
-installed. See [how a version resolves](/reference/versions-and-vendors/#choosing-an-install-use-exec-remove).
+installed. A release version never matches an early-access build: with only `25-ea+30` installed,
+`jkit use jdk@25` exits with code 3, and the hint names `jdk@25-ea`. See [how a version resolves](/reference/versions-and-vendors/#choosing-an-install-use-exec-remove).
 
 ### With `--global`
 
@@ -109,6 +110,17 @@ error: no installed JDK matches 17 from temurin (default vendor)
   or use installed:    jkit use jdk@17 zulu
 ```
 
+A version goes after `@`, not after a space as SDKMAN has it:
+
+```console
+$ jkit use jdk 21
+error: '21' isn't a jdk vendor
+  a version goes after @, not a space: jdk@21
+$ jkit use jdk 21.0.5-tem
+error: '21.0.5-tem' isn't a jdk vendor
+  a version goes after @, not a space: jdk@21.0.5 temurin
+```
+
 More:
 
 ```bash
@@ -124,7 +136,7 @@ jkit use graalvm@25              # GRAALVM_HOME only; JAVA_HOME stays
 | --- | --- |
 | `0` | Switched. |
 | `1` | Without `--global`: the shell hook isn't active. Or the install was removed by another jkit meanwhile. |
-| `2` | Unknown tool, a version that isn't one, a vendor on Maven, Gradle or sbt, or a non-GraalVM vendor for `graalvm`. |
+| `2` | Unknown tool, a version that isn't one, a version after a space (`jkit use jdk 21`, as `sdk use java 21` reads), a vendor on Maven, Gradle or sbt, or a non-GraalVM vendor for `graalvm`. |
 | `3` | No installed build matches. |
 
 ## JSON

@@ -41,14 +41,15 @@ Anything that isn't a bad argument or a missing install, for example:
 - A download didn't match its checksum or signature, or has no checksum or a signature jkit can't
   check, and you didn't pass `--allow-unverified`.
 - The vendor has no build matching the version for your platform.
-- `jkit remove` refused because the build is global or chosen in this shell (without `--force`),
-  or the version matches several builds (without `--all`).
+- `jkit remove` refused because the build is global, chosen in this shell or used by a running
+  program (without `--force`), or the version matches several builds (without `--all`).
 - `jkit use` or `jkit reset` without `--global`, when the shell hook isn't active.
 - `jkit sync` found no project file, a project file is broken, or it pins a tool jkit can't read
   (`maven = 3.10`, which TOML reads as 3.1): sync then installs nothing.
 - `jkit upgrade` failed on at least one release line (the other lines still ran).
 - `jkit doctor` found a check that failed (see [below](#jkit-doctor)).
 - `jkit config` couldn't read or write `config.toml`.
+- `jkit toolchains` found a toolchains file it can't edit safely, or couldn't write it.
 - The jkit home is unsafe (another user could write to it) or can't be written.
 - `jkit self-update` couldn't download, check or replace the binary.
 
@@ -57,13 +58,18 @@ Anything that isn't a bad argument or a missing install, for example:
 The command line is wrong; nothing was attempted.
 
 - An unknown command or option, or a missing argument: `jkit instal jdk`, `jkit install`.
+- `--json` on a command that has none: `jkit exec --json -- …` says `jkit exec has no --json`.
 - An unknown tool, or a version that isn't one: `jkit install foo`, `jkit install jdk@abc`,
   `jkit install 21`.
+- A vendor in the version, as SDKMAN writes it: `jkit install jdk@21.0.5-amzn` (the hint:
+  `jdk@21.0.5 corretto`), `jdk@21-zulu-fx`, or a CRaC build (`jdk@17.0.13-crac`).
+- A version after a space: `jkit use jdk 21` (the hint: `a version goes after @, not a space:
+  jdk@21`), wherever a command takes a version.
 - `@lts` on a tool without LTS releases: `jkit install maven@lts`.
 - An unknown vendor: `jkit install jdk@21 zuluu` (with a "did you mean").
 - A vendor on a tool that has none: `jkit install maven@3.9 zulu`.
 - A non-GraalVM vendor for `graalvm`: `jkit install graalvm@25 temurin`.
-- An unknown shell: `jkit env --shell tcsh`, `jkit completion fish`.
+- An unknown shell: `jkit env --shell tcsh`, `jkit hook tcsh`, `jkit completion fish`.
 - `jkit exec` without `--`, with nothing after `--`, or with a word before `--` that is neither a
   tool nor a vendor.
 - No tool named: `jkit reset` says to name one and lists the tools.
@@ -72,10 +78,22 @@ The command line is wrong; nothing was attempted.
 
 ```console
 $ jkit instal jdk
-error: Unmatched arguments from index 0: 'instal', 'jdk'
+error: 'instal' isn't a jkit command
   did you mean: install?
   more: jkit --help
 ```
+
+The words SDKMAN, mise and jenv use for a command get jkit's command for it, with what you typed:
+
+| Typed | Hint |
+| --- | --- |
+| `jkit uninstall jdk@17`, `jkit rm jdk@17` | `jkit remove jdk@17` |
+| `jkit ls` | `jkit list` |
+| `jkit global 17`, `jkit default jdk@17` | `jkit use jdk@17 --global` |
+| `jkit local 17` | `jkit pin jdk@17` |
+| `jkit current`, `jkit which java` | `jkit status` |
+
+Other unknown commands get a suggestion only for a near miss.
 
 ## `3`: not installed
 
@@ -155,21 +173,23 @@ With `--json`, a failure also prints one JSON document on stdout, with the same 
 
 ```console
 $ jkit list --bogus --json
-error: Unknown option: '--bogus'
+error: unknown option: '--bogus'
   usage: jkit list [-hV] [--json]
   more: jkit list --help
 {
   "schemaVersion" : 1,
   "error" : {
-    "message" : "Unknown option: '--bogus'",
+    "message" : "unknown option: '--bogus'",
     "hints" : [ "usage: jkit list [-hV] [--json]", "more: jkit list --help" ],
     "exitCode" : 2
   }
 }
 ```
 
-When a command had already changed something before it failed, the document also lists those
-`changes`. See [JSON output](/reference/json/#errors).
+`--json` can go anywhere among jkit's own words (`jkit --json status`), so even an unknown command
+gets an error document; it still says the command is unknown. When a command had already changed
+something before it failed, the document also lists those `changes`. See
+[JSON output](/reference/json/#errors).
 
 ## See also
 

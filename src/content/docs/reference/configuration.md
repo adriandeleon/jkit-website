@@ -29,7 +29,9 @@ auto_switch = true        # switch to a project's versions on cd (jkit hook --in
 
 - **`jdk.vendor`** is any [vendor name](/reference/versions-and-vendors/#vendors). It decides what
   `jkit install jdk@21` downloads, and which install `jkit use jdk@21` picks. Changing it never
-  changes what is installed or your global default.
+  changes what is installed or your global default. `jkit config set jdk.vendor` does move the
+  [`~/.jkit/current/jdk/21`](/reference/files-and-folders/#current) links to that vendor's builds;
+  `JKIT_JDK_VENDOR` doesn't, since those links are shared by every shell.
 - **`graalvm.vendor`** must be GraalVM-based: `graalvm-ce`, `graalvm`, `liberica-nik` or `mandrel`.
 - **`shell.auto_switch`** only matters with the [shell hook](/reference/shell-hook/) in bash, zsh or
   fish. It takes effect in new shells; `export JKIT_AUTO_SWITCH=0` stops switching in a shell
@@ -100,6 +102,7 @@ You can also edit the file by hand; jkit reads it fresh on every run.
 | `JKIT_NETWORK_PROXY` | The HTTP proxy for jkit's requests. Wins over `HTTPS_PROXY`. |
 | `HTTPS_PROXY`, `https_proxy` | The proxy, when `JKIT_NETWORK_PROXY` isn't set (in that order). |
 | `NO_PROXY`, `no_proxy` | Hosts that bypass the proxy: comma- or space-separated names, matched exactly or as a domain suffix; `*` bypasses it for everything. |
+| `JKIT_NETWORK_MIN_SPEED` | The slowest average speed, in KB/s, a download may keep up after its first two minutes (default 32). Setting it also lifts the 3-hour limit on a download; `0`: no minimum average. A download that stalls still fails: no data for a minute, or under 16 KB in a minute. A broken one goes on from where it stopped. |
 
 - A proxy is written `http://host:port`, `host:port` or `http://user:password@host:port`; the port
   defaults to 8080, and percent-encoded characters in the user name and password are decoded. Only

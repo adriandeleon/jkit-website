@@ -59,11 +59,21 @@ Setting the same tool twice (`jdk` and `java`) is an error. Keys aren't case-sen
 
 - **Version.** A prefix, matched as on the command line. `"1.8"` reads as `8`. Write an exact build
   (or run `jkit pin --exact`) for reproducible builds; there is no separate lock file. A version
-  with a pre-release tag (`"4.0.0-rc-4"`) installs that pre-release without `--pre`.
+  with a pre-release tag (`"4.0.0-rc-4"`) installs that pre-release without `--pre`. A release
+  version never matches an early-access build: `"25"` needs a release of 25, even with `25-ea+30`
+  installed; write `"25-ea"` to pin early access.
+- **`lts`** isn't a pin: it moves when a new LTS release comes out, so teammates would get different
+  JDKs. It is skipped with a warning; `jkit pin jdk@lts` writes the newest LTS's number.
 - **Vendor.** Left out, jkit prefers your default vendor and otherwise takes the newest matching
   install from any vendor, so the file works on machines with different defaults. When nothing is
   installed, `jkit sync` downloads from your default vendor. A `graalvm` vendor must be
   GraalVM-based (`graalvm-ce`, `graalvm`, `liberica-nik`, `mandrel`).
+- **A vendor goes in `vendor`, not in the version.** SDKMAN's `"21.0.5-amzn"` or `"21-zulu"` is
+  skipped with a warning that gives the long form to write
+  (`jdk = { version = "21.0.5", vendor = "corretto" }`). JavaFX written that way (`"21-zulu-fx"`)
+  goes in `fx = true`, and a word jkit can't place (`"21-foo"`) is skipped too. A build label such
+  as `8u472-b08` or `21-LTS` is part of the version. A CRaC build (`17.0.13-crac`) is skipped: jkit
+  doesn't install those.
 - **sbt** picks the launcher only: the sbt version a build runs on still comes from its
   `project/build.properties`.
 
@@ -89,6 +99,7 @@ file and line, and the rest of the file applies:
 - A value that isn't a string, a whole number or a table, or a field of the wrong type (that tool
   is skipped).
 - A version that isn't one, such as `"twenty-one"`, or a decimal such as `3.10` (skipped).
+- A vendor written into the version (`"21-zulu"`), `"lts"` or a CRaC build (skipped).
 - A vendor on `maven`, `gradle` or `sbt`, or `fx` on them (ignored).
 - A `graalvm` vendor that isn't GraalVM-based (skipped).
 - Versions and vendors that aren't plain text. Versions may hold letters, digits and `. + _ -`,
@@ -115,6 +126,11 @@ The file is read as UTF-8, or as UTF-16 when it starts with a byte-order mark (a
 `.jkit.toml` works too, for those who want it hidden. When a folder has both, `jkit.toml` wins and
 `.jkit.toml` is ignored with a warning.
 
+A folder with a `jkit.toml` (or `.jkit.toml`) is read from that file alone: its `.sdkmanrc`,
+`.tool-versions` and `.java-version` aren't read. jkit warns about each of their pins the
+`jkit.toml` doesn't repeat, with the `jkit pin …` that keeps it (run anywhere under the project, it
+edits that `jkit.toml`).
+
 ## Other files jkit reads
 
 jkit reads these so existing repositories work unchanged, and never writes them. Several in one
@@ -123,13 +139,13 @@ jkit can't read that entry (a later file doesn't stand in for it, and `jkit sync
 `.sdkmanrc` the last line for a tool decides, as `sdk env` runs `sdk use` for each line in turn;
 within `.tool-versions` the first one does, as in asdf. The other is ignored with a warning. Hints
 and warnings name the file that set each tool. A `jkit.toml` (or `.jkit.toml`) in the same folder
-replaces all of them.
+replaces all of them, with a warning for each pin of theirs it doesn't repeat.
 
 | File | Example | Notes |
 |---|---|---|
-| `.sdkmanrc` | `java=21.0.5-tem`, `maven=3.9.9` | SDKMAN's vendor suffixes map to jkit's vendors (`tem` temurin, `zulu`, `amzn` corretto, `librca` liberica, `ms` microsoft, `sapmchn` sapmachine, `sem` semeru, `graalce` graalvm-ce, `graal` graalvm, `nik` liberica-nik, `mandrel`, `oracle`, `open` openjdk, `kona`, `albba` dragonwell, `jbr` jetbrains, `trava`, `bsg` bisheng). `21.0.5.fx-zulu` means a JavaFX build. Other candidates are skipped with one warning. |
-| `.tool-versions` (asdf, mise) | `java temurin-21.0.5+11.0.LTS`, `maven 3.9.9` | asdf names map to jkit's (`adoptopenjdk` temurin, `graalvm-community` graalvm-ce, `oracle-graalvm` graalvm, `semeru-openj9` semeru). Only the first version on a line counts. `system`, `ref:` and `path:` are skipped. See the details below for Corretto, Semeru, Mandrel, Zulu and JavaFX ids. |
-| `.java-version` | `21`, `17.0.2`, `temurin64-21.0.5` | jdk only; `1.8` reads as 8, and a plain number means any vendor. jEnv's names pin that vendor (see below). |
+| `.sdkmanrc` | `java=21.0.5-tem`, `maven=3.9.9` | SDKMAN's vendor suffixes map to jkit's vendors (`tem` temurin, `zulu`, `amzn` corretto, `librca` liberica, `ms` microsoft, `sapmchn` sapmachine, `sem` semeru, `graalce` graalvm-ce, `graal` graalvm, `nik` liberica-nik, `mandrel`, `oracle`, `open` openjdk, `kona`, `albba` dragonwell, `jbr` jetbrains, `trava`, `bsg` bisheng). `21.0.5.fx-zulu` means a JavaFX build. Maven, Gradle and sbt versions are exact, as in SDKMAN. Other candidates are skipped with one warning. |
+| `.tool-versions` (asdf, mise) | `java temurin-21.0.5+11.0.LTS`, `maven 3.9.9` | asdf names map to jkit's (`adoptopenjdk` temurin, `graalvm-community` graalvm-ce, `oracle-graalvm` graalvm, `semeru-openj9` semeru). Only the first version on a line counts. `system`, `ref:` and `path:` are skipped. Versions are prefixes, as mise reads them. See the details below for Corretto, Semeru, Mandrel, Zulu and JavaFX ids. |
+| `.java-version` | `21`, `17.0.2`, `temurin64-21.0.5`, `temurin-21` | jdk only; `1.8` reads as 8, and a plain number means any vendor. jEnv's names and `.tool-versions` names pin that vendor (see below). |
 
 Details per format:
 
@@ -137,13 +153,19 @@ Details per format:
   `maven`, `gradle` and `sbt` candidates. When a candidate is set twice, the last line wins, as in
   `sdk env`. A `java` id must end in a vendor suffix
   (`21.0.5-tem`); SDKMAN ids carry no build number, so the version is used as a prefix.
-  Early-access ids (`26.ea.20-open`) read as `26-ea+20`. Old GraalVM and Mandrel ids that name the
-  distribution release (`22.3.r17-grl`) are skipped with a warning. A GraalVM `java` id stays a
-  `jdk` pin, as in SDKMAN, where it becomes `JAVA_HOME`.
+  Early-access ids (`26.ea.20-open`) read as `26-ea+20`. Mandrel's and Liberica NIK's release ids
+  are read too: `24.1.1.r23-mandrel` is Mandrel 24.1.1 for Java 23, and `23.1.5.r21-nik` pins
+  Liberica NIK for Java 21, with a warning (jkit lists NIK builds by their Java version). Older
+  GraalVM release ids (`22.3.r17-grl`) and CRaC builds (`17.0.13.crac-zulu`) are skipped with a
+  warning. A GraalVM `java` id stays a `jdk` pin, as in SDKMAN, where it becomes `JAVA_HOME`.
+  `maven`, `gradle` and `sbt` versions are exact, as SDKMAN reads them: `gradle=8.10` is 8.10, not
+  8.10.2.
 - **`.tool-versions`.** `<name> <version> [fallbacks…]` per line; jkit reads `java`, `maven`,
   `gradle` and `sbt`, and other tools are skipped with one warning. A `java` version is
   `<vendor>-<version>` (`temurin-21`, `graalvm-community-21`) or a plain number (`21`, any vendor).
-  A `-javafx` or `-fx` suffix on the vendor asks for a JavaFX build. `latest` means the newest.
+  A `-javafx` or `-fx` suffix on the vendor asks for a JavaFX build. `latest` means the newest;
+  `lts` is skipped, as in `jkit.toml`. Versions are prefixes, as mise reads them
+  (`mise use gradle@8` writes `gradle 8`, the newest 8.x).
   When a tool is set twice, the first line wins, as in asdf. Vendor-specific ids:
   - Corretto's own numbering reads as the Java version: `21.0.5.11.1` is 21.0.5, `8.432.06.1` is
     8.0.432.
@@ -160,7 +182,8 @@ Details per format:
 - **`.java-version`.** The first line that isn't empty or a `#` comment. Numbers such as `21` or
   `17.0.2` pin that version from any vendor. jEnv's names (`<vendor>64-<version>`) pin that vendor,
   read like `.tool-versions` ids: `temurin64-21.0.5` is Temurin 21.0.5, `corretto64-21` is
-  Corretto 21. `openjdk64-17.0.2` pins 17.0.2 from any vendor, since jEnv gives that name to any
+  Corretto 21. `.tool-versions` names (`temurin-21`, as mise writes them) are read as they are in
+  `.tool-versions`. `openjdk64-17.0.2` pins 17.0.2 from any vendor, since jEnv gives that name to any
   build that only says OpenJDK. `oracle64-1.8.0.202` and other Oracle JDK 8 and 11 names are
   skipped with a warning: Oracle offers those only after a sign-in, so jkit can't install them.
   Anything else (`system`) is skipped with a warning.
@@ -177,7 +200,8 @@ one completely.
   to, such as `/tmp`: someone else's `/tmp/jkit.toml` must not change your versions. A project
   file that is itself world-writable, or owned by another user, is ignored the same way, as is a
   project file that is a symbolic link to a file outside its own folder.
-  `jkit status`, `jkit sync` and `jkit doctor` say when they ignored one, and why. This often
+  `jkit status`, `jkit sync` and `jkit doctor` say when they ignored one, and why, including a
+  project file further up that such a folder hid (a `build/` a container made). This often
   affects WSL's `/mnt/c`, SMB shares and Docker bind mounts, where every file looks world-writable;
   fix the mount options or permissions, or name the file with `JKIT_PROJECT_FILE`.
 - A folder whose name isn't valid UTF-8 is skipped, and `jkit status` says so.
@@ -250,8 +274,9 @@ PowerShell doesn't switch on `cd` yet.
 
 - Entering a project never downloads anything: a missing version stays on its shell or global
   choice, with a note to run `jkit sync`.
-- bash switches when the next prompt is drawn, so `cd app && java -version` on one line still runs
-  the old JDK. In scripts and one-liners, use `jkit exec -- java -version` instead.
+- zsh and fish switch as `cd` runs; bash switches when the next prompt is drawn, so in bash
+  `cd app && java -version` on one line still runs the old JDK. In scripts and one-liners, use
+  `jkit exec -- java -version` instead.
 - Editing the project file takes effect on the next `cd`, `jkit sync` or `jkit pin`.
 - A broken project file is reported once and leaves the shell's versions alone. A file whose pins
   jkit can't read (a `.java-version` saying `system`) is reported as "it pins nothing jkit can

@@ -64,7 +64,8 @@ jkit install jdk@21       # downloads, checks the checksum and Adoptium's signat
   back and forth. jkit switches per shell and per project, and on `cd` if you turn that on.
 - **Nothing hidden.** jkit doesn't take away the control: installs are ordinary folders under
   `~/.jkit/tools`, the global default is a link at `~/.jkit/global/jdk`, and every change is
-  printed. You can point an IDE straight at those paths.
+  printed. You can point an IDE straight at those paths, or at `~/.jkit/current/jdk/21`, which
+  follows `jkit upgrade` within 21 instead of going stale like a versioned folder.
 
 ## Moving over
 

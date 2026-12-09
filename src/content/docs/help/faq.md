@@ -16,6 +16,22 @@ Yes. jkit is open source under the MIT licence, and there is no paid version. Th
 installs come from their vendors under the vendors' own licences; see
 [the Oracle question](#is-oracle-jdk-free-for-my-use) below.
 
+### Is jkit stable?
+
+jkit is new (first release November 2026) and before 1.0, and releases have come fast while it's
+young; each change is in the [release notes](/whats-new/). What already stays stable:
+
+- Exit codes: `0` ok, `1` failure, `2` bad arguments, `3` not installed (`jkit exec` passes the
+  command's own through, and `126`/`127` when it can't start or isn't found). See
+  [exit codes](/reference/exit-codes/).
+- `--json` documents: fields are only added; a removed, renamed or changed field bumps
+  `schemaVersion`. See [JSON output](/reference/json/#versioning).
+- Project files: unknown keys and tools only warn, so a `jkit.toml` written for a newer jkit still
+  works in an older one. See [project files](/reference/project-files/#what-jkit-tolerates).
+
+Every pull request runs over 500 unit tests on Linux, macOS and Windows, and releases are signed
+and attested and carry an SBOM ([security](/reference/security/#verifying-a-jkit-release)).
+
 ### Does jkit need Java to run?
 
 No. jkit is a single native program built with GraalVM native image, so it starts without a JDK.
@@ -32,10 +48,12 @@ JBang or other tools. Those either run on the JDK jkit gives you, or come throug
 ### Where does it put things?
 
 Everything goes in `~/.jkit`: installs in `~/.jkit/tools/`, the global defaults as links in
-`~/.jkit/global/`, cached version lists in `~/.jkit/index/`, and settings in
-`~/.jkit/config.toml`. `JKIT_HOME` moves all of it. Outside it, jkit changes your shell's startup
-file, where `jkit hook --install` adds a short marked block, a project's `jkit.toml` when you run
-`jkit pin`, and on Windows your user environment variables when you run `jkit env --install`. See
+`~/.jkit/global/`, a link to the newest build of each release in `~/.jkit/current/`, cached
+version lists in `~/.jkit/index/`, and settings in `~/.jkit/config.toml`. `JKIT_HOME` moves all of
+it. Outside it, jkit changes your shell's startup file, where `jkit hook --install` adds a short
+marked block, a project's `jkit.toml` when you run `jkit pin`, its own entries in
+`~/.m2/toolchains.xml` or `~/.gradle/gradle.properties` once you run `jkit toolchains`, and on
+Windows your user environment variables when you run `jkit env --install`. See
 [files and folders](/reference/files-and-folders/).
 
 ### Does it touch the Java my system already has?
@@ -58,8 +76,10 @@ can leave parts of `~/.jkit` you can't change later. For machines shared by seve
 jkit names the tool, then the version, then the vendor as a separate word:
 `jkit install jdk@21 zulu`. The version is a prefix, so `21` means the newest 21 and `21.0.5` the
 newest 21.0.5 build; the vendor is optional and defaults to Temurin. The same form works for every
-tool (`maven@3.9`, `gradle@8.14`), and `@lts` and `@latest` work too. jkit still reads SDKMAN's
-`21.0.5-tem` ids in `.sdkmanrc` files. See [versions and vendors](/reference/versions-and-vendors/).
+tool (`maven@3.9`, `gradle@8.14`), and `@lts` and `@latest` work too. `jdk@21.0.5-tem` or
+`jdk 21` is refused with the form that works as the hint (`jdk@21.0.5 temurin`, `jdk@21`). jkit
+still reads SDKMAN's `21.0.5-tem` ids in `.sdkmanrc` files. See
+[versions and vendors](/reference/versions-and-vendors/).
 
 ### Why doesn't jkit ask before it does things?
 
@@ -133,11 +153,23 @@ Yes. A project's `mvnw` or `gradlew` pins the build tool version, and jkit provi
 runs on: `jkit exec -- ./gradlew build`. Install Maven or Gradle with jkit for projects that have
 no wrapper. See [build tools](/guides/build-tools/).
 
+### Does it work with Gradle or Maven toolchains?
+
+Yes. Toolchains pick the JDK a build compiles and tests with. They don't put `java` on your `PATH`
+or set `JAVA_HOME` for your shell, scripts or an IDE's terminal; jkit does. The two work together: `jkit toolchains --gradle` lists jkit's JDKs in `~/.gradle/gradle.properties`, so Gradle
+uses them instead of downloading its own, and `jkit toolchains --maven` lists them in
+`~/.m2/toolchains.xml`. Entries of your own stay as they are, and from then on `install`,
+`upgrade`, `remove`, `prune` and `sync` keep jkit's entries current. See
+[build tools](/guides/build-tools/#gradle-toolchains) and
+[jkit toolchains](/reference/commands/toolchains/).
+
 ### What does my IDE use?
 
 Whatever JDK you point it at. Point it at `~/.jkit/global/jdk` and it follows
-`jkit use ... --global`. On Windows, `jkit env --install` sets `JAVA_HOME` in your user
-environment to that link, for IDEs that read it. See [IDEs](/guides/ides/).
+`jkit use ... --global`. Point it at a release in `~/.jkit/current/jdk/` (`21`, `17-zulu`) and it
+follows `jkit upgrade` within that release, so it still works after `jkit prune`. On Windows,
+`jkit env --install` sets `JAVA_HOME` in your user environment to the global link, for IDEs that
+read it. See [IDEs](/guides/ides/).
 
 ## Projects and teams
 
@@ -212,18 +244,21 @@ or a mirror you point jkit at. See [corporate networks](/guides/corporate-networ
 checking the download against the release's `SHA256SUMS`, which must be signed by jkit's release
 key. For Homebrew, apt, dnf and winget it
 prints that tool's upgrade command instead, and for the Windows `.msi` a PowerShell command that
-installs the newer `.msi` after checking it the same way. `jkit self-update --check` only says whether a newer
-release is out.
+installs the newer `.msi` after checking it the same way; a jkit from Nix, Scoop or another
+package manager is left to it. On Linux and macOS it keeps the old binary as `jkit.old` until the
+next update, and says how to go back. `jkit self-update --check` only says whether a newer release
+is out.
 
 ### How do I update my JDKs?
 
 `jkit upgrade` installs the newest build within each release you have (21.0.5 to 21.0.9), and
-moves a global default along with it. Old builds stay until you run `jkit prune`. See
-[keeping up to date](/guides/keeping-up-to-date/).
+moves a global default along with it, and the links in `~/.jkit/current/` too. Old builds stay
+until you run `jkit prune`. See [keeping up to date](/guides/keeping-up-to-date/).
 
 ### How do I uninstall jkit?
 
-`jkit hook --uninstall`, then delete `~/.jkit`, then remove the binary. See
+`jkit hook --uninstall`, then, if you ran `jkit toolchains`,
+`jkit toolchains --maven --gradle --remove`; then delete `~/.jkit`, then remove the binary. See
 [uninstall](/guides/uninstall/).
 
 ## Help and contributing

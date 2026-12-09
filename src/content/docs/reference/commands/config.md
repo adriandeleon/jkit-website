@@ -2,7 +2,7 @@
 title: jkit config
 description: Show and change jkit's settings in ~/.jkit/config.toml (jdk.vendor, graalvm.vendor, shell.auto_switch), and see where each value comes from.
 sidebar:
-  order: 16
+  order: 17
 ---
 
 Shows and changes the settings in `~/.jkit/config.toml`. With no subcommand, it lists every
@@ -62,7 +62,9 @@ that key is set, jkit warns that it wins over the file.
 so they can repair it; a file that isn't TOML at all is still refused.
 
 Changing `jdk.vendor` never changes installed JDKs or your global default; it changes what
-`jdk@…` means from now on. Changing `shell.auto_switch` takes effect in new shells; to stop
+`jdk@…` means from now on. It does move each `~/.jkit/current/jdk/<release>` link to the new
+vendor's newest build of that release, when you have one, and prints each link it moves (see
+[`current/`](/reference/files-and-folders/#current)). Changing `shell.auto_switch` takes effect in new shells; to stop
 switching in a shell that's already open, `export JKIT_AUTO_SWITCH=0`. PowerShell's hook can't
 switch on `cd` yet, so there `set shell.auto_switch true` says it changes nothing and that
 `jkit sync` applies a project's versions.

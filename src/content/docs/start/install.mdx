@@ -137,7 +137,7 @@ sudo install jkit-cli/target/jkit /usr/local/bin/
 
 Pre-releases (versions with a hyphen) are on the
 [releases page](https://github.com/adriandeleon/jkit/releases) only, not in Homebrew, apt or
-winget. A pre-release `.msi` installs as its release version (0.7.0-rc.1 as 0.7.0), and the
+winget. A pre-release `.msi` installs as its release version (0.8.0-rc.1 as 0.8.0), and the
 release's `.msi` then replaces it.
 
 ## Verify a download
@@ -147,13 +147,13 @@ from the same release, then run the steps below in that folder. With the
 [GitHub CLI](https://cli.github.com), one command gets all three:
 
 ```bash
-gh release download v0.6.0 --repo adriandeleon/jkit -p SHA256SUMS -p SHA256SUMS.asc -p 'jkit-0.6.0-linux-x64.tar.gz'
+gh release download v0.7.0 --repo adriandeleon/jkit -p SHA256SUMS -p SHA256SUMS.asc -p 'jkit-0.7.0-linux-x64.tar.gz'
 ```
 
 1. Import jkit's release key, `jkit-release.asc` from jkit's repository, once:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/adriandeleon/jkit/v0.6.0/jkit-core/src/main/resources/dev/jkit/core/keys/jkit-release.asc | gpg --import
+   curl -fsSL https://raw.githubusercontent.com/adriandeleon/jkit/v0.7.0/jkit-core/src/main/resources/dev/jkit/core/keys/jkit-release.asc | gpg --import
    ```
 
 2. Check that `SHA256SUMS` is signed by it, as `jkit self-update` does:
@@ -249,8 +249,9 @@ jkit needs a small shell function: the hook. It also puts your global versions o
     ```
 
     Leave out `zsh` if it's your login shell (`$SHELL`). Tab completion comes with the hook,
-    through bashcompinit. To load it by hand instead, add `eval "$(jkit hook zsh)"` to
-    `~/.zshrc`.
+    through bashcompinit, once your `~/.zshrc` runs `compinit` (oh-my-zsh and most frameworks
+    do); jkit doesn't run it for you, and `jkit hook --install` says when it's missing. To load the
+    hook by hand instead, add `eval "$(jkit hook zsh)"` to `~/.zshrc`.
   </TabItem>
   <TabItem label="fish">
     ```bash
@@ -280,8 +281,9 @@ jkit needs a small shell function: the hook. It also puts your global versions o
   </TabItem>
 </Tabs>
 
-Then open a new terminal window. `jkit hook --uninstall` takes the block out again. The
-[shell hook reference](/reference/shell-hook/) has the details.
+Then open a new terminal window. The block runs only when the shell finds `jkit` on `PATH`, so
+`jkit hook --install` warns if it isn't there. `jkit hook --uninstall` takes the block out again.
+The [shell hook reference](/reference/shell-hook/) has the details.
 
 <Aside type="tip">
 You don't need the hook for `jkit use … --global`, `jkit pin` or `jkit exec`, so CI jobs and
@@ -303,7 +305,7 @@ it looks like this:
 
 ```console
 $ jkit doctor
-ok    jkit 0.6.0, linux-x64, home ~/.jkit
+ok    jkit 0.7.0, linux-x64, home ~/.jkit
 info  ~/.jkit doesn't exist yet; the first install creates it
 ok    shell hook loaded (bash)
 ok    jkit on PATH: /usr/bin/jkit

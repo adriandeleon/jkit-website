@@ -99,10 +99,12 @@ maven=3.9.9
 SDKMAN users run `sdk env`; jkit users run `jkit sync` (or let auto-switch do it). Both get
 Temurin 21.0.5 and Maven 3.9.9. jkit maps SDKMAN's vendor suffixes (`tem`, `zulu`, `amzn`,
 `librca` and the others in [Project files](/reference/project-files/)), and since SDKMAN ids have
-no build number, `21.0.5-tem` means the newest 21.0.5 build.
+no build number, `21.0.5-tem` means the newest 21.0.5 build. Maven, Gradle and sbt versions are
+exact there, as SDKMAN reads them: `gradle=8.10` is 8.10 for both, not 8.10.2.
 
 Keep **one** file as the source of truth. If a folder has both `jkit.toml` and `.sdkmanrc`, jkit
-reads only `jkit.toml` and SDKMAN reads only `.sdkmanrc`, so they can drift apart. With mixed
+reads only `jkit.toml` and SDKMAN reads only `.sdkmanrc`, so they can drift apart (jkit warns
+about each `.sdkmanrc` pin the `jkit.toml` doesn't repeat). With mixed
 users, stay with `.sdkmanrc` and edit it by hand (`jkit pin` won't write it); once everyone uses
 jkit, replace it with a `jkit.toml`.
 

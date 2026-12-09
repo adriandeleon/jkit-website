@@ -121,47 +121,73 @@ java {
 ```
 
 Gradle then looks for a matching JDK on the machine. It finds the JDK it's running on (the one in
-`JAVA_HOME`), but it doesn't know about `~/.jkit`, and jkit has no Gradle integration of its own.
-Tell Gradle where jkit's JDKs are with a Gradle setting, in `~/.gradle/gradle.properties`:
+`JAVA_HOME`), but it doesn't look in `~/.jkit`. `jkit toolchains --gradle` tells it where jkit's
+JDKs are:
 
-```ini title="~/.gradle/gradle.properties"
-org.gradle.java.installations.paths=/home/you/.jkit/tools/jdk/17.0.21.1+2-zulu,/home/you/.jkit/tools/jdk/21.0.13.1+2-temurin
+```console
+$ jkit toolchains --gradle
+wrote jkit's 2 JDKs to ~/.gradle/gradle.properties
+  file   ~/.gradle/gradle.properties updated
 ```
 
-- Use absolute paths: Gradle doesn't expand `~`. On Windows, the folders are under
-  `%USERPROFILE%\.jkit\tools\jdk\`.
-- Each folder under `~/.jkit/tools/jdk/` is a JDK home on every OS (on macOS, jkit installs the
-  `Contents/Home` part), so Gradle can use it as is.
-- The folder names change when you upgrade: `jkit upgrade` installs a new folder, and
-  `jkit prune` or `jkit remove` deletes the old one. Update the list when that happens.
+It writes every installed JDK's folder to `org.gradle.java.installations.paths` in
+`gradle.properties`, under a marker comment:
 
-To print the current list of JDK folders (with `jq`):
-
-```bash
-jkit list --json | jq -r '[.installed[] | select(.tool == "jdk") | .home] | join(",")'
+```properties title="~/.gradle/gradle.properties"
+# jkit toolchains: jkit rewrites the paths under /home/you/.jkit/tools/jdk on the next line; your own paths stay
+org.gradle.java.installations.paths=/opt/jdk-17,/home/you/.jkit/tools/jdk/21.0.13.1+2-temurin,/home/you/.jkit/tools/jdk/17.0.21.1+2-zulu
 ```
+
+- The file is `gradle.properties` in `$GRADLE_USER_HOME` when that is set, else in
+  `~/.gradle`. On Windows, `%USERPROFILE%\.gradle`.
+- Paths of your own in the property (`/opt/jdk-17` above) stay, ahead of jkit's. The rest of the
+  file isn't touched.
+- From then on, `jkit install`, `upgrade`, `remove`, `prune` and `sync` rewrite jkit's paths
+  whenever the set of JDKs changes, and list the file with their other changes. Nothing to do
+  after an upgrade.
+- Early-access JDKs are listed too (only Maven's file leaves them out).
+
+To see what it would write first, add `--dry-run`. `jkit toolchains` without a flag only shows
+whether each file lists jkit's JDKs and is current. `jkit toolchains --gradle --remove` takes
+jkit's paths and the marker out again, and leaves the rest of the file as it was. `jkit doctor`
+warns when the file lists JDKs that are gone. See [`jkit toolchains`](/reference/commands/toolchains/).
 
 If the build applies the foojay toolchains resolver plugin, Gradle downloads a JDK it can't find
-into its own folder instead. Listing jkit's JDKs as above lets it use those first.
+into its own folder. With jkit's JDKs listed, it uses those first.
+
+### The JDK Gradle runs on
+
+`org.gradle.java.home` picks the JDK that runs Gradle itself, instead of `JAVA_HOME`. Point it at a
+link in `~/.jkit/current/jdk/`, not at a folder under `tools/`: `current/jdk/21` always points at
+the newest installed 21 (your default vendor's, if you have one), so `jkit upgrade` and
+`jkit prune` don't break it.
+
+```properties title="gradle.properties"
+org.gradle.java.home=/home/you/.jkit/current/jdk/21
+```
+
+Use absolute paths: Gradle doesn't expand `~`. `current/jdk/21-zulu` names one vendor's 21.
 
 ## Maven toolchains
 
 The Maven Toolchains Plugin (and plugins that support toolchains, such as the compiler and
-surefire plugins) picks a JDK from `~/.m2/toolchains.xml`. jkit doesn't write that file; add
-jkit's JDKs to it yourself:
+surefire plugins) picks a JDK from `~/.m2/toolchains.xml`. `jkit toolchains --maven` lists jkit's
+JDKs there:
+
+```console
+$ jkit toolchains --maven
+wrote jkit's 2 JDKs to ~/.m2/toolchains.xml
+  file   ~/.m2/toolchains.xml created
+```
+
+jkit writes one entry per JDK between two marker comments, and never touches anything outside
+them:
 
 ```xml title="~/.m2/toolchains.xml"
+<?xml version="1.0" encoding="UTF-8"?>
 <toolchains>
-  <toolchain>
-    <type>jdk</type>
-    <provides>
-      <version>17</version>
-      <vendor>zulu</vendor>
-    </provides>
-    <configuration>
-      <jdkHome>/home/you/.jkit/tools/jdk/17.0.21.1+2-zulu</jdkHome>
-    </configuration>
-  </toolchain>
+  <!-- your own entries stay as they are -->
+  <!-- jkit toolchains: begin. jkit rewrites the entries from here to the end marker -->
   <toolchain>
     <type>jdk</type>
     <provides>
@@ -172,12 +198,33 @@ jkit's JDKs to it yourself:
       <jdkHome>/home/you/.jkit/tools/jdk/21.0.13.1+2-temurin</jdkHome>
     </configuration>
   </toolchain>
+  <toolchain>
+    <type>jdk</type>
+    <provides>
+      <version>17</version>
+      <vendor>zulu</vendor>
+    </provides>
+    <configuration>
+      <jdkHome>/home/you/.jkit/tools/jdk/17.0.21.1+2-zulu</jdkHome>
+    </configuration>
+  </toolchain>
+  <!-- jkit toolchains: end -->
 </toolchains>
 ```
 
-As with Gradle, these are paths to one build each; after `jkit upgrade` and `jkit prune`, update
-them. `~/.jkit/global/jdk` always points at the global default, if one entry should follow
-`jkit use … --global` instead.
+- `<version>` is the feature release (`21`, `17`), so `<version>21</version>` and `[21,22)`
+  requirements match. `<vendor>` is jkit's vendor name, as `jkit list` shows it.
+- When two entries match, Maven takes the first. jkit lists the newest release first and, within
+  a release, your default vendor's JDK (`config.toml`'s `jdk.vendor`) first, as `jkit use` would
+  pick it.
+- Early-access JDKs are left out: `<version>28</version>` would match a `[17,)` requirement ahead
+  of the releases.
+- Entries you wrote yourself stay as they are, and Maven still reads them first if they come
+  before the block. One that points into `~/.jkit/tools/jdk` gets a warning: its folder is gone,
+  or jkit's block lists it too. Either way you can remove it.
+- As for Gradle, `install`, `upgrade`, `remove`, `prune` and `sync` keep the block current from
+  then on, `--dry-run` shows what would change, `--remove` takes the block out again, and
+  `jkit doctor` warns about a file that lists JDKs that are gone.
 
 Maven itself still runs on the JDK in `JAVA_HOME`.
 

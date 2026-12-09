@@ -67,7 +67,9 @@ jdk = { version = "21", vendor = "zulu", fx = true }
 ```
 
 `jkit sync` then installs the JavaFX build, and only a JavaFX build satisfies the pin. Without
-`fx = true`, a plain build is preferred, as on the command line.
+`fx = true`, a plain build is preferred, as on the command line. JavaFX written into the version
+(`"21-zulu-fx"`) is skipped with a warning that gives the form above; on the command line,
+`jdk@21-zulu-fx` is refused the same way.
 
 Other project files can say the same thing:
 
@@ -79,3 +81,7 @@ Other project files can say the same thing:
 `jkit upgrade` treats JavaFX builds as their own release line, so a JavaFX 21 is upgraded to a
 newer JavaFX 21, never to a plain one. Installs made with jkit versions that didn't yet record
 JavaFX may need `jkit upgrade --fx` once.
+
+Each JavaFX release has its own link in `~/.jkit/current/jdk/`, such as `21-zulu-fx`, which
+`jkit upgrade` moves to the newest build. Point an IDE there to keep up with upgrades; see
+[IDEs](/guides/ides/).

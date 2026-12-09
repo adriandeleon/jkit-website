@@ -38,8 +38,9 @@ it belongs to the command.
   no progress bar: download progress is a plain line on stderr at each quarter and at least every
   30 seconds.
 - **`--json`** on `list`, `status`, `env`, `doctor`, `search`, `install`, `upgrade`, `use`, `reset`, `pin`,
-  `unpin`, `sync`, `remove`, `prune`, `config` and `self-update` prints exactly one JSON document on stdout, also on failure, with
-  an `error.hints` list of commands to try. See the [JSON reference](/reference/json/).
+  `unpin`, `sync`, `remove`, `prune`, `toolchains`, `config` and `self-update` prints exactly one JSON document on stdout, also on failure, with
+  an `error.hints` list of commands to try. It can go anywhere among jkit's own words
+  (`jkit --json status`). See the [JSON reference](/reference/json/).
 - **Exit codes** are stable: `0` ok, `1` failure, `2` bad arguments, `3` the version isn't
   installed. `jkit exec` passes the command's own exit code through (`126`: jkit couldn't start
   it, `127`: not found on the `PATH` it gives the command).
@@ -62,6 +63,7 @@ from the command. jkit's own "not installed" error always prints the `error:` li
 
 ```bash
 jkit status --json            # what is active here, and what the project file wants
+jkit install jdk@21 --dry-run # which build, from which host, checked how; downloads nothing
 jkit install jdk@21           # only if needed; reports what it created
 jkit exec -- mvn -q verify    # build with the project's versions
 ```

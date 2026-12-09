@@ -18,8 +18,8 @@ tools such as SDKMAN or nvm. For the hook's full reference, see [shell hook](/re
 | Global versions on `PATH`, `JAVA_HOME` set | yes | yes | yes | yes |
 | `jkit use` and `jkit sync` change the current shell | yes | yes | yes | yes (Windows PowerShell 5.1: [allow scripts first](/guides/windows/#load-the-hook-in-powershell)) |
 | `jkit hook --install` adds it for you | yes | yes | yes | no: add it [by hand](/guides/windows/#load-the-hook-in-powershell) |
-| Switching on `cd` (auto-switch) | yes, at the next prompt | yes | yes, interactive shells | not yet |
-| Tab completion | yes | yes, through bashcompinit | no | no |
+| Switching on `cd` (auto-switch) | yes, at the next prompt | yes, as `cd` runs | yes, as `cd` runs, interactive shells | not yet |
+| Tab completion | yes | yes, through bashcompinit, once your `compinit` has run | no | no |
 
 Without any hook, `jkit exec` and `jkit env` still work in every shell; only `jkit use` (without
 `--global`) needs the hook.
@@ -40,7 +40,9 @@ shell it:
    exists.
 4. Defines a `jkit` shell function. It runs the jkit binary with `JKIT_ENV_FILE` pointing at a
    temporary file; commands that change the shell (`use`, `reset`, `sync`, `pin`) write their
-   changes there, and the function applies them to your shell when jkit exits.
+   changes there, and the function applies them to your shell when jkit exits. In bash and zsh it
+   then runs `hash -r`, so the shell forgets where it found `java` before and the next `java`
+   is the one jkit chose.
 
 In bash and zsh it also loads tab completion. With auto-switch on, it adds the code that switches
 on `cd`.
@@ -55,7 +57,10 @@ as `.`, so a `./jkit` in the folder you are in never runs.
 `jkit hook --install` picks the shell from `$SHELL`; name it to choose another
 (`jkit hook zsh --install`). It appends a block between `# >>> jkit >>>` and `# <<< jkit <<<` at
 the end of the file, does nothing if the hook is already there (also when you added a line by
-hand), and `jkit hook --uninstall` takes exactly that block out again. The block always has LF
+hand), and `jkit hook --uninstall` takes exactly that block out again. The block loads the hook
+only when the shell finds `jkit` on `PATH`, so `jkit hook --install` warns when it isn't there
+(a `jkit` unpacked from an archive into a folder not on `PATH`, say): put that folder on `PATH`,
+or move `jkit` to one that is, such as `~/.local/bin`. The block always has LF
 line endings, also in a file with Windows (CRLF) ones. On Windows, `jkit hook --install` edits no
 startup file: there is no hook for Git Bash, and it prints the line to add to PowerShell's
 `$PROFILE` instead.
@@ -71,7 +76,9 @@ eval "$(jkit hook bash)"
 
 `~/.bashrc` is read by interactive shells that aren't login shells. Login shells (macOS
 Terminal, an ssh session) read `~/.bash_profile`, `~/.bash_login` or `~/.profile` instead. When
-yours doesn't load `~/.bashrc`, `jkit hook --install` says so; add this to it:
+yours doesn't load `~/.bashrc`, itself or through `~/.profile`, or there is none (as on macOS),
+`jkit hook --install` and `jkit doctor` say so; add this to it (create `~/.bash_profile` if
+there is none):
 
 ```bash title="~/.bash_profile"
 [ -f ~/.bashrc ] && . ~/.bashrc
@@ -122,7 +129,8 @@ works on Windows, and also on Linux and macOS if you use PowerShell there. See
 </Tabs>
 
 After installing, open a new shell, or load the hook in the current one with the line shown for
-your shell. `jkit doctor` reports whether the hook is loaded.
+your shell. `jkit doctor` reports whether the hook is loaded; right after `jkit hook --install`,
+it says to open a new shell or load the hook in this one, not to install it again.
 
 ## Switching on `cd`
 
@@ -149,7 +157,8 @@ How each shell does it:
 
 <Aside type="caution" title="bash switches at the next prompt">
 In bash the switch happens when the next prompt is drawn, so `cd app && java -version` on one
-line still runs the old JDK. In one-liners and scripts, use `jkit exec -- java -version`.
+line still runs the old JDK. zsh and fish switch as `cd` runs. In one-liners and scripts, use
+`jkit exec -- java -version`.
 </Aside>
 
 Entering a project never downloads anything: a version that isn't installed stays on its shell or
@@ -162,9 +171,13 @@ that's already open, run `export JKIT_AUTO_SWITCH=0` in it (`set -gx JKIT_AUTO_S
 ## Tab completion
 
 - **bash**: the hook loads it. The `.deb` and `.rpm` packages also install it for bash.
-- **zsh**: the hook loads the bash completion through zsh's `bashcompinit`, which the script
-  turns on itself. It loads with `setopt nounset` too, and doesn't turn on `COMPLETE_ALIASES` or
-  define a `compopt` alias, so your own aliases complete as before.
+- **zsh**: the hook loads the bash completion through zsh's `bashcompinit`, once zsh's completion
+  system is on. The hook never runs `compinit` itself: it registers jkit's completion as soon as
+  your `compinit` has run, even later than the hook line (zinit's turbo mode, zsh-defer). Without
+  a `compinit` there is no completion, and `jkit hook --install` and `jkit doctor` say what to add
+  to `~/.zshrc`: `autoload -Uz compinit && compinit`. It loads with `setopt nounset` too, and
+  doesn't turn on `COMPLETE_ALIASES` or define a `compopt` alias, so your own aliases complete as
+  before.
 - **fish** and **PowerShell**: no completion yet.
 
 To load completion without the hook, for example in a bash setup of your own:

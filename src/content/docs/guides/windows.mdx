@@ -12,8 +12,8 @@ is a **preview**: it is less tested than macOS and Linux, and a few things work 
 something breaks, please [open an issue](https://github.com/adriandeleon/jkit/issues).
 
 What works the same: `search`, `install`, `upgrade`, `list`, `status`, `env`, `exec`, `pin`,
-`sync`, `doctor`, `remove`, `prune`, `config` and `self-update`, and `use` in a PowerShell with the
-hook loaded.
+`sync`, `doctor`, `remove`, `prune`, `toolchains`, `config` and `self-update`, and `use` in a
+PowerShell with the hook loaded.
 
 What is different, in short:
 
@@ -27,30 +27,6 @@ What is different, in short:
 - Windows on ARM runs the x64 build under emulation.
 
 ## Install
-
-### The installer (`.msi`)
-
-From 0.6.0 each release has `jkit-<version>-windows-x64.msi`. Download it from the
-[releases page](https://github.com/adriandeleon/jkit/releases/latest), check it against
-`SHA256SUMS` (step 2 below works the same for the `.msi`), and open it. It asks who jkit is for:
-
-| Choice | Folder | `PATH` | Administrator rights |
-| --- | --- | --- | --- |
-| Just for you | `%LOCALAPPDATA%\Programs\jkit` | your user `PATH` | not needed |
-| All users | `%ProgramFiles%\jkit` | the system `PATH` | needed, now and to update it |
-
-Either way each user's JDKs and settings go in their own `%USERPROFILE%\.jkit`. Open a new
-terminal afterwards: programs started before the install have the old `PATH`.
-
-The `.msi` isn't Authenticode-signed, so SmartScreen may say "Windows protected your PC". Check
-the hash first, then choose *More info* → *Run anyway*.
-
-Unattended, it installs just for you; add `ALLUSERS=1` for all users:
-
-```powershell
-msiexec /i jkit-0.6.0-windows-x64.msi /qn
-msiexec /i jkit-0.6.0-windows-x64.msi /qn ALLUSERS=1   # from an administrator PowerShell
-```
 
 ### winget
 
@@ -72,7 +48,7 @@ The winget package appears once winget-pkgs has merged the release.
 2. Check it against the release's `SHA256SUMS`:
 
    ```powershell
-   Get-FileHash .\jkit-0.6.0-windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\jkit-0.7.0-windows-x64.zip -Algorithm SHA256
    ```
 
    The hash must match the line for that file in `SHA256SUMS` (PowerShell prints it in
@@ -86,6 +62,30 @@ The winget package appears once winget-pkgs has merged the release.
 4. Open a new PowerShell and check: `jkit --version`.
 
 </Steps>
+
+### The installer (`.msi`)
+
+From 0.6.0 each release has `jkit-<version>-windows-x64.msi`. Download it from the
+[releases page](https://github.com/adriandeleon/jkit/releases/latest), check it against
+`SHA256SUMS` (step 2 above works the same for the `.msi`), and open it. It asks who jkit is for:
+
+| Choice | Folder | `PATH` | Administrator rights |
+| --- | --- | --- | --- |
+| Just for you | `%LOCALAPPDATA%\Programs\jkit` | your user `PATH` | not needed |
+| All users | `%ProgramFiles%\jkit` | the system `PATH` | needed, now and to update it |
+
+Either way each user's JDKs and settings go in their own `%USERPROFILE%\.jkit`. Open a new
+terminal afterwards: programs started before the install have the old `PATH`.
+
+The `.msi` isn't Authenticode-signed, so SmartScreen may say "Windows protected your PC". Check
+the hash first, then choose *More info* → *Run anyway*.
+
+Unattended, it installs just for you; add `ALLUSERS=1` for all users:
+
+```powershell
+msiexec /i jkit-0.7.0-windows-x64.msi /qn
+msiexec /i jkit-0.7.0-windows-x64.msi /qn ALLUSERS=1   # from an administrator PowerShell
+```
 
 `jkit.exe` needs the Microsoft Visual C++ runtime. The `.msi` installs the runtime's two DLLs
 next to it, and a newer `.msi` replaces them. winget installs the Visual C++
@@ -187,7 +187,9 @@ after you set one, run `jkit env --install` again.
 
 - **A `*_HOME` of your own** that `--install` replaces is kept in `JKIT_SAVED_<TOOL>` (such as
   `JKIT_SAVED_JDK`), and `jkit env --uninstall` puts it back. A value that is one of jkit's own
-  installs isn't kept.
+  installs isn't kept, and neither is one that names jkit's links through `%USERPROFILE%`
+  (`%USERPROFILE%\.jkit\global\jdk`). A `PATH` entry written that way counts as jkit's too, so
+  `--install` doesn't add a second, expanded copy of it.
 - **`jkit env --uninstall`** removes only what `--install` set. It doesn't put back a folder that no
   longer exists, and says so.
 - **The system `PATH` comes first.** Windows puts the system `PATH` before the user one, so a
@@ -205,6 +207,7 @@ To point an IDE at a JDK directly, see [IDEs](/guides/ides/).
 | --- | --- |
 | `%USERPROFILE%\.jkit\tools\` | installed JDKs, Maven, Gradle and sbt |
 | `%USERPROFILE%\.jkit\global\` | the global defaults, as directory junctions |
+| `%USERPROFILE%\.jkit\current\` | a junction per release to its newest build (`current\jdk\21`), for IDEs |
 | `%USERPROFILE%\.jkit\index\` | cached version lists |
 | `%USERPROFILE%\.jkit\config.toml` | settings |
 
@@ -225,7 +228,8 @@ jkit self-update
 ```
 
 A jkit from winget is left to winget, and `self-update` prints the command:
-`winget upgrade AdrianDeLeon.jkit`.
+`winget upgrade AdrianDeLeon.jkit`. A jkit from Scoop is left to Scoop: `self-update` says to
+update it there.
 
 A jkit from the `.msi` is updated by a newer `.msi`. Run it and make the same choice as before:
 Windows Installer upgrades an install only for the same users, and the other choice installs a

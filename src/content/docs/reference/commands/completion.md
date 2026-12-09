@@ -2,7 +2,7 @@
 title: jkit completion
 description: Print the bash tab-completion script for jkit, which also works in zsh through bashcompinit.
 sidebar:
-  order: 19
+  order: 20
 ---
 
 Prints the bash completion script. zsh uses it through `bashcompinit`. You rarely need this
@@ -23,6 +23,11 @@ runs in your shell without asking foojay, so it offers a fixed list of common ve
 `mandrel`, `sapmachine`, `semeru`, `microsoft`, `dragonwell`, `kona`, `jetbrains`, `bisheng`,
 `redhat`); any other vendor still works when typed in full. It doesn't complete version numbers.
 
+In zsh the script loads `bashcompinit` itself, but it needs zsh's completion system, which your
+own `compinit` turns on. It never runs `compinit`: it registers jkit's completion once yours has
+run, even later than the script (zinit's turbo mode, zsh-defer). Without a `compinit` there is no
+completion.
+
 Where completion comes from:
 
 | Setup | Completion |
@@ -30,7 +35,7 @@ Where completion comes from:
 | bash or zsh with the [shell hook](/reference/shell-hook/) | Loaded by the hook |
 | The `.deb` and `.rpm` packages | Installed system-wide |
 | No hook, bash | `source <(jkit completion)` in `~/.bashrc` |
-| No hook, zsh | `autoload -U +X bashcompinit && bashcompinit`, then `source <(jkit completion zsh)` |
+| No hook, zsh | `source <(jkit completion zsh)` in `~/.zshrc`, with `autoload -Uz compinit && compinit` there too |
 | fish, PowerShell | Not available yet |
 
 ## Options
@@ -49,7 +54,7 @@ jkit completion > ~/.local/share/bash-completion/completions/jkit  # bash, every
 ```
 
 ```zsh
-autoload -U +X bashcompinit && bashcompinit
+autoload -Uz compinit && compinit     # zsh's completion system, if ~/.zshrc doesn't turn it on yet
 source <(jkit completion zsh)
 ```
 

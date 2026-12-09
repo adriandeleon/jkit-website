@@ -59,7 +59,8 @@ With a vendor, `@lts` is that vendor's newest LTS release, not the newest LTS of
 (the same for `pin`, and `search` with a vendor). The version is a prefix: `21` matches every 21
 build and jkit takes the newest. Where jkit only
 looks at what's installed (`use`, `exec`, `remove`, `upgrade`), `@lts` means the newest LTS
-release you have installed.
+release you have installed. A project file can't say `lts`, since teammates would get different
+JDKs once a new LTS is out: `jkit pin jdk@lts` writes the newest LTS's number instead.
 
 Search flags:
 
@@ -145,7 +146,8 @@ shell.auto_switch  false       default
 - `jkit config set` checks the name against foojay's vendor list, so a typo is caught.
 - Changing it doesn't touch what's installed or your global default; it changes what
   `jdk@21` means from now on (for `install`, `use`, `exec`, `remove`, and for project pins that
-  name no vendor).
+  name no vendor). It also moves the links in `~/.jkit/current/jdk/` that name no vendor
+  (`current/jdk/21`) to that vendor's builds, and prints each one.
 
 jkit never quietly swaps to another vendor. If yours has no build for a version on your platform,
 the install stops and lists the vendors that do.

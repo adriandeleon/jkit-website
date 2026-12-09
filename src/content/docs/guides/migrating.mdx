@@ -36,6 +36,41 @@ other one.
 Run it after each step below, in a new shell, until it has no warnings about these. `jkit status`
 shows the same per tool, as `outside`.
 
+## Commands you're used to
+
+jkit's commands take a tool and a version joined by `@`, with the vendor after a space:
+`jkit use jdk@21`, `jkit install jdk@21.0.5 temurin`. When you type another tool's command word,
+jkit says which of its own commands does that, with what you typed filled in:
+
+| You type | jkit suggests |
+|---|---|
+| `jkit uninstall java 21`, `jkit rm …` | `jkit remove jdk@21` |
+| `jkit ls` | `jkit list` |
+| `jkit global 17`, `jkit default …` | `jkit use jdk@17 --global` |
+| `jkit local 21` | `jkit pin jdk@21` |
+| `jkit current`, `jkit which` | `jkit status` |
+
+```console
+$ jkit global 17
+error: 'global' isn't a jkit command
+  the default for new shells: jkit use jdk@17 --global
+  more: jkit --help
+```
+
+The same goes for a version typed after a space, as `sdk use java 21` takes it, and for SDKMAN's
+ids. These are usage errors (exit code 2) with the form that works:
+
+```console
+$ jkit use java 21.0.5-tem
+error: '21.0.5-tem' isn't a jdk vendor
+  a version goes after @, not a space: jdk@21.0.5 temurin
+$ jkit install jdk@21.0.5-amzn
+error: 'jdk@21.0.5-amzn': '-amzn' isn't part of a version
+  the vendor goes after it, with a space: jdk@21.0.5 corretto
+```
+
+SDKMAN's vendor names typed as a vendor get jkit's name too (`jkit use jdk tem`: `temurin`).
+
 ## From SDKMAN
 
 jkit reads `.sdkmanrc`, so projects that have one work without changes, and SDKMAN users on the
@@ -68,7 +103,8 @@ same team can keep using it (see [Teams](/guides/teams/)).
    | `trava` | `trava` | | `bsg` | `bisheng` |
 
    So `21.0.5-tem` is `jkit install jdk@21.0.5 temurin`, and `21.0.5.fx-zulu` is
-   `jkit install jdk@21.0.5 zulu --fx`. Maven, Gradle and sbt have no vendor:
+   `jkit install jdk@21.0.5 zulu --fx`. jkit refuses an SDKMAN id typed as the version
+   (`jdk@21.0.5-amzn`) and prints the form to use. Maven, Gradle and sbt have no vendor:
    `jkit install maven@3.9.9`.
 
 3. Stop SDKMAN from loading. Its installer added these lines to the end of `~/.bashrc` or
@@ -103,9 +139,13 @@ same team can keep using it (see [Teams](/guides/teams/)).
 What jkit reads from `.sdkmanrc`: the `java`, `maven`, `gradle` and `sbt` lines. Other
 candidates (kotlin, …) are skipped with one warning. When a candidate is set twice, the last line
 wins, as in `sdk env`. SDKMAN ids have no build number, so
-`21.0.5-tem` matches the newest 21.0.5 build. Early-access ids (`26.ea.20-open`) work; old GraalVM
-and Mandrel ids that name the GraalVM release instead of the Java version (`22.3.r17-grl`) don't,
-and jkit says to use the Java version (`21.0.5-graalce`).
+`21.0.5-tem` matches the newest 21.0.5 build. Maven, Gradle and sbt versions are exact, as SDKMAN
+reads them: `gradle=8.10` is 8.10, not the newest 8.10.x. Early-access ids (`26.ea.20-open`) work.
+Mandrel's and Liberica NIK's release ids work too: `24.1.1.r23-mandrel` is Mandrel 24.1.1 for
+Java 23, and `23.1.5.r21-nik` pins Liberica NIK for Java 21, with a warning (jkit lists NIK builds
+by their Java version). Old GraalVM ids that name the GraalVM release instead of the Java version
+(`22.3.r17-grl`) don't, and jkit says to use the Java version (`21.0.5-graalce`). CRaC builds
+(`17.0.13.crac-zulu`) are skipped with a warning: jkit doesn't install those.
 
 ## From asdf or mise
 
@@ -140,7 +180,9 @@ How jkit reads `.tool-versions`:
   `graalvm-community` → `graalvm-ce`, `oracle-graalvm` → `graalvm`, `semeru-openj9` → `semeru`);
   the rest are used as jkit vendor names. A `-javafx` or `-fx` vendor suffix asks for a JavaFX
   build.
-- A plain number (`java 21`) means any vendor; `latest` means the newest.
+- A plain number (`java 21`) means any vendor; `latest` means the newest. Versions are
+  prefixes, as mise reads them: `gradle 8` is the newest 8.x. `lts` is skipped with a warning,
+  since it moves when a new LTS comes out; write the number (`jkit pin jdk@lts` writes it).
 - Only the first version on a line counts, not asdf's fallbacks, and when a tool is set twice the
   first line wins, as in asdf. `system`, `ref:` and `path:` are skipped with a warning.
 - Vendors' own numbering is read too: Corretto's `21.0.5.11.1` is 21.0.5, Semeru's `_openj9-…`
@@ -178,7 +220,8 @@ again, then remove jEnv:
 </Steps>
 
 Projects keep their `.java-version` files. jkit reads a plain version (`17`, `17.0.2`, or `1.8`,
-read as 8) and uses any vendor. It reads jEnv's own names too: `temurin64-21.0.5` and
+read as 8) and uses any vendor, and `.tool-versions` names such as `temurin-21`, as mise writes
+them. It reads jEnv's own names too: `temurin64-21.0.5` and
 `corretto64-21` pin that vendor, and `openjdk64-17.0.2` pins 17.0.2 from any vendor, since jEnv
 gives that name to any build that only says OpenJDK. Oracle JDK 8 and 11 names
 (`oracle64-1.8.0.202`) are skipped with a warning, since Oracle offers those only after a sign-in;
@@ -217,8 +260,9 @@ On Windows, also check the system and user environment variables (`JAVA_HOME`, a
 
 - Projects: your `.sdkmanrc`, `.tool-versions` and `.java-version` files keep working. Add a
   `jkit.toml` when you want jkit-only features (a vendor for a `.java-version` project, the
-  `graalvm` slot); in a folder with both, `jkit.toml` wins for jkit. See
-  [Per-project versions](/guides/projects/).
-- IDEs: point them at `~/.jkit/global/jdk` instead of the old tool's folder. See
-  [IDEs](/guides/ides/).
+  `graalvm` slot). In a folder with a `jkit.toml`, jkit reads only that file: it warns about each
+  pin in the folder's `.sdkmanrc`, `.tool-versions` or `.java-version` that the `jkit.toml`
+  doesn't repeat, with the `jkit pin …` that keeps it. See [Per-project versions](/guides/projects/).
+- IDEs: point them at `~/.jkit/global/jdk`, or at a release in `~/.jkit/current/jdk/`, instead of
+  the old tool's folder. See [IDEs](/guides/ides/).
 - How jkit compares with each of these tools: [Why jkit](/why/overview/).

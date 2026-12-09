@@ -31,6 +31,9 @@ jkit exec --no-project -- java -version     # global versions only
 Tools named before `--` override the project's: `jkit exec jdk@21 zulu maven@3.9 -- mvn -v`. A
 vendor goes right after its tool.
 
+Everything after `--` goes to the command as it is, `@argfiles` included:
+`jkit exec -- java @opts.txt -version` passes `@opts.txt` to `java`, which reads the file itself.
+
 `jkit exec` exits with the command's exit code, so `set -e` works as usual. Its own errors use
 these codes:
 
@@ -113,7 +116,9 @@ if ! jkit env >/dev/null 2>&1; then
 fi
 ```
 
-`jkit sync --dry-run` lists what `jkit sync` would install, without installing it. `jkit sync`
+`jkit sync --dry-run` (`-n`) lists what `jkit sync` would install, without installing it, and
+`jkit install jdk@21 --dry-run` shows which build one install would pick, from which host, and how
+it would be checked. `jkit sync`
 fails, installing nothing, when the project file pins a tool it can't read (a decimal such as
 `maven = 3.10`, a malformed version), so a script never goes on with the wrong version.
 

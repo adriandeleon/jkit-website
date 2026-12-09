@@ -28,7 +28,7 @@ build), and notes on where it is used:
 | `jkit.toml` (or another project file name) | the project file found from here picks it |
 | `graalvm in jkit.toml` | the project file picks it as `graalvm` |
 
-With nothing installed it prints `nothing installed yet · try: jkit search jdk`.
+With nothing installed it prints `nothing installed yet · try: jkit install jdk@21 (jkit search jdk lists the others)`.
 
 ## Options
 

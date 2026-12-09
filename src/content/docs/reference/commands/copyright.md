@@ -2,7 +2,7 @@
 title: jkit copyright
 description: Print jkit's version, copyright, license and contact information, and where the third-party notices are.
 sidebar:
-  order: 20
+  order: 21
 ---
 
 Prints jkit's version, its copyright line and license (MIT), the website, and where to find the

@@ -7,17 +7,30 @@ sidebar:
 
 This page shows how to use jkit's JDKs and build tools from an IDE. [Editora](#editora) works with
 jkit directly. Other IDEs don't read `jkit.toml` and don't load your shell's startup file, so you
-tell them where the JDK is once. There are two kinds of path to give them.
+tell them where the JDK is once. There are three kinds of path to give them.
 
 | Path | Follows | Use it for |
 | --- | --- | --- |
 | `~/.jkit/global/jdk` | `jkit use jdk@… --global` | Your everyday JDK: change it with one command, and the IDE picks up the new one |
-| `~/.jkit/tools/jdk/<folder>` | Nothing: one exact build | A project that pins a version in `jkit.toml` |
+| `~/.jkit/current/jdk/21` | `jkit upgrade` within that release | One release, such as the 21 a project pins: always its newest installed build |
+| `~/.jkit/tools/jdk/<folder>` | Nothing: one exact build | A project that pins an exact build |
 
 `~/.jkit/global/jdk` is a link (a directory junction on Windows, at
 `%USERPROFILE%\.jkit\global\jdk`). The same goes for `global/maven`, `global/gradle`,
 `global/sbt` and `global/graalvm`. Write the full path in IDE settings (`/home/you/.jkit/...` or
 `/Users/you/.jkit/...`): most settings files don't expand `~`.
+
+`~/.jkit/current/` has one link per release, pointing at its newest installed build:
+
+- `current/jdk/21`: your default vendor's newest 21 (`jdk.vendor` in `config.toml`), else the
+  newest 21 of any vendor.
+- `current/jdk/21-zulu`: Zulu's newest 21, and `current/jdk/21-zulu-fx` for its JavaFX build.
+- `current/maven/3.9`, `current/gradle/8.14`, `current/sbt/1`.
+
+`install`, `upgrade`, `remove`, `prune` and `sync` move these links and print each one they
+change, so an IDE that points at `current/jdk/21` keeps working after `jkit upgrade` and
+`jkit prune`. Early-access builds get no link. A link is removed when its release's last build
+is.
 
 :::tip
 `~/.jkit` is a hidden folder. In a file chooser, type the path, or show hidden files (on macOS,
@@ -34,11 +47,12 @@ jkit env --json | jq -r '.variables.JAVA_HOME'   # the JDK a new process in this
 
 Run the last one inside the project: it gives the JDK the project file pins, or the global one
 when there is no pin. The folder names under `tools/jdk/` are the version and vendor, such as
-`21.0.9+10-temurin`.
+`21.0.9+10-temurin`. `ls ~/.jkit/current/jdk` shows the release links.
 
-After `jkit upgrade`, a new build lands in a new folder. A global link moves to it; an IDE that
-points at an exact `tools/jdk/...` folder keeps the old build until you change it (or until
-`jkit prune` removes the old one). That's the reason to prefer `global/jdk` where you can.
+After `jkit upgrade`, a new build lands in a new folder. The global link and the `current/` links
+move to it; an IDE that points at an exact `tools/jdk/...` folder keeps the old build until you
+change it, and breaks when `jkit prune` removes the old one. That's the reason to prefer
+`global/jdk` or `current/jdk/<release>` where you can.
 
 ## Editora
 
@@ -53,8 +67,8 @@ shell hook, and `self-update`. **Set Project JDK…** can save the choice to `jk
 ## IntelliJ IDEA
 
 - **JDK:** File → Project Structure → SDKs → **+** → Add JDK from disk, and choose
-  `~/.jkit/global/jdk` or a folder under `~/.jkit/tools/jdk/`. Then pick it as the project SDK
-  under Project.
+  `~/.jkit/global/jdk` or a release in `~/.jkit/current/jdk/` (`21`, `17-zulu`). Then pick it as
+  the project SDK under Project.
 - **Maven:** Settings → Build, Execution, Deployment → Build Tools → Maven → Maven home path:
   `~/.jkit/global/maven`. Or keep the bundled Maven or the Maven wrapper.
 - **Gradle:** Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JVM: the
@@ -68,8 +82,8 @@ The Extension Pack for Java reads these settings (in `settings.json`, user or wo
 {
   "java.jdt.ls.java.home": "/home/you/.jkit/global/jdk",
   "java.configuration.runtimes": [
-    { "name": "JavaSE-21", "path": "/home/you/.jkit/tools/jdk/21.0.9+10-temurin", "default": true },
-    { "name": "JavaSE-17", "path": "/home/you/.jkit/tools/jdk/17.0.13+11-zulu" }
+    { "name": "JavaSE-21", "path": "/home/you/.jkit/current/jdk/21", "default": true },
+    { "name": "JavaSE-17", "path": "/home/you/.jkit/current/jdk/17-zulu" }
   ]
 }
 ```
@@ -78,7 +92,7 @@ The Extension Pack for Java reads these settings (in `settings.json`, user or wo
   JDK (check the extension's notes for the minimum); `global/jdk` is a good fit.
 - `java.configuration.runtimes` lists the JDKs your projects compile and run with. The `name` is
   the Java SE release (`JavaSE-17`, `JavaSE-21`, …); the extension matches it to the project's
-  target level.
+  target level. A `current/jdk/` link per release keeps each entry right across upgrades.
 
 VS Code started from a terminal with the jkit hook (`code .`) inherits that shell's `JAVA_HOME`
 and `PATH`, so its integrated terminal and tasks see the same versions as your shell.
@@ -86,7 +100,8 @@ and `PATH`, so its integrated terminal and tasks see the same versions as your s
 ## Eclipse
 
 - **JDK:** Window → Preferences (Eclipse → Settings on macOS) → Java → Installed JREs → Add →
-  Standard VM, and set the JRE home to `~/.jkit/global/jdk` or a `tools/jdk/` folder. Tick it
+  Standard VM, and set the JRE home to `~/.jkit/global/jdk` or a release in
+  `~/.jkit/current/jdk/` (`21`, `17-zulu`). Tick it
   to make it the default, and map it to an execution environment under Installed JREs →
   Execution Environments if your projects use one.
 - **Maven:** Preferences → Maven → Installations → Add: `~/.jkit/global/maven`. Eclipse also
@@ -96,7 +111,8 @@ and `PATH`, so its integrated terminal and tasks see the same versions as your s
 
 ## NetBeans
 
-- **JDK:** Tools → Java Platforms → Add Platform, and choose the JDK folder.
+- **JDK:** Tools → Java Platforms → Add Platform, and choose `~/.jkit/global/jdk` or a release in
+  `~/.jkit/current/jdk/`.
 - **Maven:** Tools → Options → Java → Maven → Maven Home: `~/.jkit/global/maven`.
 - The JDK that runs NetBeans itself is `netbeans_jdkhome` in `etc/netbeans.conf` of the NetBeans
   installation.
@@ -104,8 +120,10 @@ and `PATH`, so its integrated terminal and tasks see the same versions as your s
 ## Other IDEs and editors
 
 Anything that asks for a "JDK home", "Java home" or `JAVA_HOME` wants the folder that contains
-`bin/java`: `~/.jkit/global/jdk` or `~/.jkit/tools/jdk/<folder>`. Anything that asks for a
-"Maven home" or "Gradle home" wants `~/.jkit/global/maven` or `~/.jkit/global/gradle`.
+`bin/java`: `~/.jkit/global/jdk`, a release in `~/.jkit/current/jdk/`, or
+`~/.jkit/tools/jdk/<folder>`. Anything that asks for a "Maven home" or "Gradle home" wants
+`~/.jkit/global/maven` or `~/.jkit/global/gradle`, or a release such as
+`~/.jkit/current/maven/3.9`.
 
 ## Why the IDE doesn't see `jkit use`
 
@@ -129,13 +147,11 @@ comes first; `jkit doctor` says if there is one. See
 ## Gradle toolchains
 
 Gradle's [toolchains](https://docs.gradle.org/current/userguide/toolchains.html) look for JDKs in
-places Gradle knows, and jkit's folder isn't one of them. Tell Gradle where jkit's JDKs are with
-`org.gradle.java.installations.paths` in `~/.gradle/gradle.properties`, a comma-separated list of
-JDK folders:
-
-```properties title="~/.gradle/gradle.properties"
-org.gradle.java.installations.paths=/home/you/.jkit/tools/jdk/17.0.13+11-zulu,/home/you/.jkit/tools/jdk/21.0.9+10-temurin
-```
+places Gradle knows, and jkit's folder isn't one of them. `jkit toolchains --gradle` lists jkit's
+JDKs in `org.gradle.java.installations.paths` in `~/.gradle/gradle.properties`, and jkit keeps
+that list current as you install, upgrade and prune; `jkit toolchains --maven` does the same for
+`~/.m2/toolchains.xml`. Gradle run from the IDE reads the same file. See
+[Build tools](/guides/build-tools/#gradle-toolchains).
 
 ## For IDE plugin authors
 

@@ -31,7 +31,10 @@ and AI agents usually go without it.
    global link exists and the variable isn't already set.
 4. **Defines a `jkit` function** that wraps the binary, so a command can change this shell (below).
 5. **With auto-switch on**, adds the `cd` hook and runs it once for the folder you start in.
-6. **In bash and zsh**, loads tab completion (the same script as `jkit completion`).
+6. **In bash and zsh**, loads tab completion (the same script as `jkit completion`). In zsh it
+   never runs `compinit` itself: jkit's completion registers once your own `compinit` has run,
+   however late (zinit's turbo mode, zsh-defer). Without one there is no jkit completion, and
+   `jkit hook --install` and `jkit doctor` say how to turn it on.
 
 Because the `*_HOME` variables and `PATH` point at the links in `~/.jkit/global/`, a
 `jkit use … --global` reaches every open shell without reloading anything.
@@ -102,8 +105,10 @@ reset jdk in this shell
 ```
 
 A `JAVA_HOME` you change by hand while a project or `jkit use` applies is yours from then on: when
-jkit's choice goes, jkit leaves it as you set it, and says so. In a shell where jkit chose no JDK,
-`jkit reset jdk` changes nothing and says there was nothing to reset.
+jkit's choice goes, jkit leaves it as you set it, and says so. It also keeps its tool's place on
+`PATH`: after `export JAVA_HOME=/opt/jdk11 PATH=/opt/jdk11/bin:$PATH`, switching another tool
+doesn't put jkit's JDK back ahead of it, so `java` and `JAVA_HOME` stay the same JDK. In a shell
+where jkit chose no JDK, `jkit reset jdk` changes nothing and says there was nothing to reset.
 
 "Already set" means non-empty in bash, zsh and PowerShell; in fish, set at all.
 
@@ -117,7 +122,8 @@ as a shell function:
 3. Commands that change this shell (`use`, `reset`, `sync`, `pin`, `unpin`) write shell code to it:
    `export`/`unset` lines in bash and zsh, `set -gx`/`set -e` in fish, `$env:` assignments in
    PowerShell. Every other command leaves it empty.
-4. The function sources the file if it isn't empty, deletes it, and returns jkit's exit code.
+4. The function sources the file if it isn't empty, then, in bash and zsh, runs `hash -r`, so the
+   shell forgets where it found `java` before. It deletes the file and returns jkit's exit code.
 
 A run that is interrupted before the function deletes the file (Ctrl-C, `kill -9`) can leave it
 behind; in bash, zsh and fish the next `jkit` run removes it (fish also when it exits), and
@@ -152,7 +158,8 @@ In `--json` that is a change with action `move`. The variables jkit keeps for it
 
 The first install of a tool becomes its global version. In a shell with the hook where that tool's
 `*_HOME` isn't set, jkit sets it right away and puts its `bin` on `PATH`, and says so: no new shell
-needed. `jkit use … --global` does the same when the variable was unset.
+needed. `jkit use … --global` does the same when the variable was unset. The `hash -r` above makes
+`java` in that same shell the new default, even though jkit's folder was on `PATH` already.
 
 ### Which jkit the hook runs
 
@@ -171,7 +178,7 @@ into never runs.
 | `jkit hook --install` | `~/.bashrc` | `$ZDOTDIR/.zshrc`, else `~/.zshrc` | `$XDG_CONFIG_HOME/fish/conf.d/jkit.fish`, else `~/.config/fish/conf.d/jkit.fish` | Not yet: add the line to `$PROFILE` by hand |
 | `jkit use` in this shell | yes | yes | yes | yes (Windows PowerShell 5.1: with scripts allowed) |
 | Switching on `cd` | yes, when the prompt is drawn | yes, on `cd` | yes, interactive shells | not yet |
-| Tab completion | yes | yes (through `bashcompinit`) | no | no |
+| Tab completion | yes | yes (through `bashcompinit`, once your `compinit` has run) | no | no |
 
 - **bash.** The `cd` hook runs from `PROMPT_COMMAND`, before each prompt, and only acts when the
   folder changed. It keeps any `PROMPT_COMMAND` you already have, and the exit code `$?` you see
@@ -182,7 +189,9 @@ into never runs.
   a prompt theme's, so jkit's messages don't end up in your prompt. The hook loads with
   `setopt nounset` (`set -u`) and with `warn_create_global` on without errors or warnings, and
   loading its completion doesn't turn on `COMPLETE_ALIASES` or define a `compopt` alias, so your
-  aliases complete as before.
+  aliases complete as before. The hook doesn't run `compinit`, so it makes no second
+  `~/.zcompdump` and no compaudit prompt, wherever the hook line is in `~/.zshrc`; if `compdef`
+  isn't defined yet, jkit's completion waits for it at each prompt.
 - **fish.** The `cd` hook runs when `PWD` changes, in interactive shells only: `conf.d` files are
   read by every fish, scripts too. `conf.d` runs before `config.fish`, where a line such as
   Homebrew's `fish_add_path --move` can put its `bin` ahead of jkit's again, so in interactive
@@ -251,9 +260,15 @@ Rules `--install` follows:
 - It finds jkit's block also when it is indented or has trailing spaces. A start marker with no
   end marker (one deleted by hand) makes it stop with the line number and change nothing.
 - For bash, it checks `~/.bash_profile`, `~/.bash_login` and `~/.profile` (the first that exists,
-  as bash does). If that file doesn't load `~/.bashrc`, it tells you to add
-  `[ -f ~/.bashrc ] && . ~/.bashrc` to it, since login shells (macOS Terminal, ssh) read only that
-  one.
+  as bash does). If that file doesn't load `~/.bashrc`, itself or through a `~/.profile` it
+  sources, or there is none (as on macOS), it tells you to add `[ -f ~/.bashrc ] && . ~/.bashrc`
+  to it, since login shells (macOS Terminal, ssh) read only that one.
+- It checks that `jkit` is on `PATH`, since the block runs only when the shell finds `jkit`. A
+  jkit run from an unpacked archive outside `PATH` gets a warning to put its folder on `PATH`, or
+  to move it to one that is (`~/.local/bin`).
+- For zsh, if `~/.zshrc` doesn't seem to load zsh's completion system (`compinit`, or a framework
+  such as oh-my-zsh or zinit), it says to add `autoload -Uz compinit && compinit` for tab
+  completion.
 - PowerShell isn't supported yet: it fails and prints the line to add to `$PROFILE` by hand. On
   Windows it edits no startup file at all, Git Bash's `~/.bashrc` included (jkit has no hook for
   Git Bash), and prints that `$PROFILE` line instead.

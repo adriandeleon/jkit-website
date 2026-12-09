@@ -11,7 +11,7 @@ Removes what jkit no longer needs, to free disk space. Run it after
 ## Usage
 
 ```text
-jkit prune [-hnV] [--json]
+jkit prune [-hnV] [--json] [--links]
 ```
 
 ## What it does
@@ -27,9 +27,9 @@ It removes three kinds of things:
    - a global link points at,
    - this shell chose with `jkit use`, or applied from a project file,
    - the project file here pins,
-   - a running program uses (a JVM, an IDE, a Gradle daemon): its executable is in the build, or
-     its arguments name a file in it. jkit says which process. A `jkit use` in another shell that
-     runs nothing from the build can't be seen.
+   - a running program uses (a JVM, an IDE, a Gradle daemon): its executable is in the build, its
+     arguments name a file in it, or, on Linux, it runs in a folder of it. jkit says which process.
+     A `jkit use` in another shell that runs nothing from the build can't be seen.
 
    Pre-releases are never pruned.
 2. **Leftovers** of interrupted installs and removals: folders in `~/.jkit/tmp/`, and
@@ -43,6 +43,19 @@ It removes three kinds of things:
 It only knows about the project file in the current folder. A project elsewhere that pins an
 exact old build gets it back with `jkit sync`.
 
+After removing builds it updates the links in
+[`~/.jkit/current/`](/reference/files-and-folders/#current), so a link to a pruned build points at
+the newest one of its release again, and any [toolchains files](/reference/commands/toolchains/)
+that list jkit's JDKs. A dry run lists the links it would change and names the toolchains files it
+would update.
+
+### `--links`
+
+`jkit prune --links` only brings the links in `~/.jkit/current/` up to date, and removes nothing.
+It fixes what [`jkit doctor`](/reference/commands/doctor/) warns about: a link whose build folder
+is gone, or one that still follows another default vendor. With `--dry-run` it shows the links it
+would change.
+
 Removing builds works like [`jkit remove`](/reference/commands/remove/), with the same locks, and
 prints each one. What to keep is decided again once it holds the locks, so a `jkit use --global`
 made meanwhile is respected. It doesn't wait for another jkit's download. A build it can't remove (on Windows, one an IDE or a Gradle daemon
@@ -54,6 +67,7 @@ freed, counting only what it removed. It never uses the network.
 | Option | Description |
 | --- | --- |
 | `-n`, `--dry-run` | Show what would be removed and how much space it frees; remove nothing. |
+| `--links` | Only bring the links in `~/.jkit/current/` up to date; remove nothing. |
 | `--json` | Print one JSON document on stdout instead of text. |
 | `-h`, `--help` | Show help and exit. |
 | `-V`, `--version` | Print jkit's version and exit. |
@@ -68,6 +82,15 @@ $ jkit prune
 removed maven 3.9.15
   folder ~/.jkit/tools/maven/3.9.15 deleted
 freed 10 MB
+```
+
+Links that went out of date (a build folder removed by hand, or another default vendor):
+
+```console
+$ jkit prune --links --dry-run
+would point ~/.jkit/current/jdk/21 → ~/.jkit/tools/jdk/21.0.13.1+2-temurin
+$ jkit prune --links
+  link   ~/.jkit/current/jdk/21 → ~/.jkit/tools/jdk/21.0.13.1+2-temurin
 ```
 
 A build a running program uses:
@@ -102,7 +125,8 @@ jkit upgrade && jkit prune
 
 `--json` prints the `builds` removed (each with the `newer` build that replaces it and its size),
 the builds kept because a running program uses them (`inUse`, with its `pid` and `command`),
-`leftovers`, `cache`, the `bytes` freed, `changes` and `notes`. See
+`leftovers`, `cache`, the `bytes` freed, `changes` and `notes`. A dry run adds `links`, the links in
+`current/` it would change. With `--links`, only the links change. See
 [`jkit prune` in JSON output](/reference/json/#jkit-prune).
 
 ## See also

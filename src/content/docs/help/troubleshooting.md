@@ -40,7 +40,7 @@ GitHub can be reached.
 
 ```console
 $ jkit doctor
-ok    jkit 0.6.0, linux-x64, home ~/.jkit
+ok    jkit 0.7.0, linux-x64, home ~/.jkit
 warn  shell hook not loaded: jkit use can't change this shell, and the global versions aren't on PATH
       fix: jkit hook --install, then open a new shell
 ok    jkit on PATH: /usr/bin/jkit
@@ -84,6 +84,18 @@ project: ~/src/app (jkit.toml)
 
 Run `jkit sync`. It installs what the project file asks for and switches this shell. To have this
 happen on every `cd`, turn on [auto-switch](#auto-switch-doesnt-switch).
+
+A release pin never picks an early-access build: with only `25-ea+30` installed, `jdk = "25"`
+wants a release of 25. `jkit status` and `jkit sync` add a hint such as
+`or, to use the early-access build 25-ea+30 that is installed: jkit pin jdk@25-ea`.
+
+**The project file's pin was skipped.** A pin jkit can't use gets a warning naming the file and
+line, and the tool stays on its shell or global choice. That includes `lts`
+(teammates would get different JDKs once a new LTS comes out; `jkit pin jdk@lts` writes a number),
+a vendor written into the version (`jdk = "21-zulu"`; the warning gives the long form to write),
+and a CRaC build. A `jkit.toml` also hides the `.sdkmanrc`, `.tool-versions` and `.java-version`
+in its folder, and warns about each of their pins it doesn't repeat, with the `jkit pin …` that
+keeps it. See [project files](/reference/project-files/).
 
 **Another `java` comes first on PATH.** `jkit doctor` says so:
 
@@ -137,6 +149,21 @@ jkit hook pwsh | Out-String | Invoke-Expression
 
 Windows PowerShell 5.1 runs no profile until scripts are allowed for your account:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. PowerShell 7 (`pwsh`) allows them already.
+
+If you've just run `jkit hook --install`, `jkit doctor` says that only a new shell is missing:
+
+```text
+warn  shell hook not loaded: jkit use can't change this shell, and the global versions aren't on PATH
+      fix: open a new shell (~/.bashrc loads it), or for this one: eval "$(jkit hook bash)"
+```
+
+A new terminal still without the hook in bash usually means a login shell (ssh, macOS Terminal)
+whose `~/.bash_profile` doesn't load `~/.bashrc`, or there is none, as on macOS. `jkit doctor` then
+adds the line to put in it: `[ -f ~/.bashrc ] && . ~/.bashrc`.
+
+If `jkit hook --install` warned `jkit isn't on PATH, so new shells skip the hook`, the block is in
+place but never runs: put jkit's folder on `PATH`, or move jkit to one that is (`~/.local/bin`).
+See [`jkit: command not found`](#jkit-command-not-found-after-installing-jkit).
 
 jkit has no hook for Git Bash, MSYS2 or Cygwin. In Git Bash, `jkit hook --install` refuses and gives
 the PowerShell line instead. An older jkit wrote a bash block there that made every Git Bash start
@@ -301,6 +328,17 @@ Fixes, in order of preference:
 chmod o-w ~/src/app ~/src/app/jkit.toml               # stop other users writing to it
 export JKIT_PROJECT_FILE="$HOME/src/app/jkit.toml"    # an absolute path is your own choice and skips the checks
 ```
+
+A folder that others can write to also stops the search when it has no project file of its own,
+such as a `build/` folder a container made. A project file above it is then ignored, and
+`jkit status`, `jkit sync` and `jkit doctor` say which one and why:
+
+```console
+$ jkit status
+project: none (ignoring ~/src/app/jkit.toml: jkit doesn't look above ~/src/app/build, because every user can write to the folder)
+```
+
+Fix that folder's permissions, or run jkit from the project's own folder.
 
 A folder name that isn't valid UTF-8 gives `its name isn't valid UTF-8`; rename the folder, or set
 `JKIT_PROJECT_FILE`. See [project files](/reference/project-files/) and
@@ -495,8 +533,8 @@ terminal. Point the IDE at the global link instead:
 ```
 
 It follows `jkit use ... --global`, so the IDE changes when you change the default. For a project
-pinned to another version, point the IDE at that install (`jkit list` shows them; they're under
-`~/.jkit/tools/jdk/`), or read `jkit env --json`, which gives the variables and `PATH` folders a
+pinned to another release, point the IDE at that release's link in `~/.jkit/current/jdk/` (`17`,
+`17-zulu`), which follows `jkit upgrade` and survives `jkit prune`, or read `jkit env --json`, which gives the variables and `PATH` folders a
 new process in that folder should get. Maven and Gradle settings in the IDE work the same way with
 `~/.jkit/global/maven` and `~/.jkit/global/gradle`. See [IDEs](/guides/ides/).
 
@@ -518,7 +556,8 @@ The jkit binary itself isn't on `PATH`.
   `PATH`: open a new one.
 - **`.tar.gz` or `.zip`**: you choose where `jkit` goes. Put it in a folder on `PATH`, such as
   `~/.local/bin`, or add its folder to `PATH` in your startup file. In bash, `hash -r` makes an
-  open shell look again.
+  open shell look again. The hook runs only in shells that find `jkit` on `PATH`, so
+  `jkit hook --install` warns when it isn't there.
 
 If you have more than one copy, `jkit doctor` warns:
 
@@ -598,7 +637,19 @@ error: jdk 17.0.21.1+2 zulu is the global jdk; nothing removed
   or remove it anyway (the global link goes too): add --force
 ```
 
-Follow one of the hints. A version that matches several installed builds is also refused, with
+Follow one of the hints. A build a running program uses (a `java`, a Gradle daemon, `mvn`) is
+refused too, as `jkit prune` keeps it:
+
+```text
+error: jdk 17.0.21.1+2 zulu: a running program uses it (pid 4242, ~/.jkit/tools/jdk/17.0.21.1+2-zulu/bin/java); nothing removed
+  stop it first
+  or remove it anyway: add --force
+```
+
+For a Gradle daemon the hint says `gradle --stop`. jkit finds running programs by the paths in
+their command lines and, on Linux, the folder they run in, so it may miss one.
+
+A version that matches several installed builds is also refused, with
 the list and two hints: `remove one:` with the exact version, and `remove all:` with `--all`.
 A project file that pins the build gives a warning, not a refusal.
 
@@ -633,8 +684,52 @@ unfinished installs, with the command that removes them, and leftovers in `~/.jk
 `jkit prune` clears. See
 [keeping up to date](/guides/keeping-up-to-date/).
 
+## `jkit doctor` warns about links or toolchains files
+
+**Links in `~/.jkit/current/`.**
+
+```text
+warn  1 link in ~/.jkit/current isn't up to date (a build folder gone, or another default vendor): jdk/21
+      fix: jkit prune --links
+```
+
+Each link there should point at its release's newest build. A build folder deleted by hand, or a
+default vendor changed in `config.toml` by hand, leaves one behind. `jkit prune --links` fixes only
+the links and removes nothing else. See [files and folders](/reference/files-and-folders/#current).
+
+**Toolchains files.** After `jkit toolchains --maven` or `--gradle`, jkit keeps its entries in
+`~/.m2/toolchains.xml` and `~/.gradle/gradle.properties` current. When a refresh failed, or the
+file was edited, doctor warns:
+
+```text
+warn  ~/.m2/toolchains.xml lists jkit's JDKs, but not the ones installed now
+      fix: jkit toolchains --maven
+```
+
+It also warns about an entry you wrote by hand that points at a jkit JDK folder that is gone.
+See [jkit toolchains](/reference/commands/toolchains/).
+
+**A GraalVM CE build under a wrong version.** jkit 0.6.0 installed some GraalVM Community builds
+under a version foojay garbled (25.4.4.1 for 25.0.4.1.1). jkit ranks such a build below every real
+one, and doctor says how to replace and remove it:
+
+```text
+warn  jdk 25.4.4.1 graalvm-ce is filed under a version no JDK release has (foojay listed it so); jkit ranks it below every real 25
+      fix: jkit upgrade jdk@25 graalvm-ce, then jkit remove jdk@25.4.4.1 graalvm-ce
+```
+
+**zsh tab completion.** The zsh hook doesn't run `compinit`; jkit's completion loads once yours
+has run. With none, doctor says `zsh has no completion system on`, with the line to add to
+`~/.zshrc`: `autoload -Uz compinit && compinit`.
+
 ## Other errors
 
+- `'<word>' isn't a jkit command`: the hint gives jkit's command for words other tools use
+  (`uninstall`: `jkit remove`, `global`: `jkit use … --global`, `local`: `jkit pin`, `current`:
+  `jkit status`), or a near miss (`did you mean: install?`). `jkit --help` lists them all.
+- `'21' isn't a jdk vendor` with `a version goes after @, not a space: jdk@21`: write `jdk@21`.
+  An SDKMAN id written into the version (`jdk@21.0.5-tem`) gets the form that works as the hint
+  (`jdk@21.0.5 temurin`). See [versions and vendors](/reference/versions-and-vendors/#the-spec).
 - `error: unexpected error: ...` is a bug. Run the command again with `JKIT_DEBUG=1` set for
   details, and [report it](/help/getting-help/).
 - `permission denied: <file>` with `check the folder's owner, or set JKIT_HOME to a folder you can write`:
@@ -645,8 +740,8 @@ unfinished installs, with the command that removes them, and leftovers in `~/.jk
 - `invalid /home/you/.jkit/config.toml: ...`: fix the file, or move it away to use the defaults.
   `jkit config` shows each setting and where it comes from.
 - `a temporary file an interrupted jkit write left: ~/.jkit/.config.toml.<digits>.jkit-tmp` (from
-  `jkit doctor`, check `temp-files`): jkit writes `~/.bashrc`, `~/.zshrc`, fish's file, `config.toml` and
-  `jkit.toml` through a temporary `.<name>.<digits>.jkit-tmp` next to the file, and an interrupted
+  `jkit doctor`, check `temp-files`): jkit writes `~/.bashrc`, `~/.zshrc`, fish's file, `config.toml`,
+  `jkit.toml` and the toolchains files through a temporary `.<name>.<digits>.jkit-tmp` next to the file, and an interrupted
   write can leave one. When no jkit command is running, remove it with the `rm` command doctor
   prints (`Remove-Item` on Windows).
 

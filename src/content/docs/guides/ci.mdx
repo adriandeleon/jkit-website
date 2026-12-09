@@ -38,7 +38,7 @@ Each release has an archive per platform and a `SHA256SUMS` file. The archive na
 `jkit`, `LICENSE` and `THIRD-PARTY-NOTICES`.
 
 ```bash
-JKIT_VERSION=0.6.0
+JKIT_VERSION=0.7.0
 base=https://github.com/adriandeleon/jkit/releases/download/v$JKIT_VERSION
 curl -fsSLO "$base/jkit-$JKIT_VERSION-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
@@ -68,7 +68,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      JKIT_VERSION: 0.6.0
+      JKIT_VERSION: 0.7.0
     steps:
       - uses: actions/checkout@v4
 
@@ -122,7 +122,7 @@ Within a single step, `eval "$(jkit env)"` does the same for the rest of that st
 build:
   image: ubuntu:24.04
   variables:
-    JKIT_VERSION: "0.6.0"
+    JKIT_VERSION: "0.7.0"
     JKIT_HOME: "$CI_PROJECT_DIR/.jkit-home"
     FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"   # see below
   cache:
@@ -237,7 +237,10 @@ before a real run:
 jkit sync --dry-run --json | jq -r '.tools[] | "\(.tool) \(.status)"'
 ```
 
-A tool with status `would-refuse` needs `--allow-unverified`. A dry run doesn't fetch signatures,
+A tool with status `would-refuse` needs `--allow-unverified`. For one tool,
+`jkit install jdk@21 --dry-run` shows the build it would install, the host, and what would check
+it (the publisher's signature, the checksum and its algorithm), downloading nothing; with
+`--json` its status is `would-install` or `would-refuse` too. A dry run doesn't fetch signatures,
 so it can't predict a signature refusal. Think twice before adding that flag to CI; it's usually
 better to pin a vendor that publishes checksums, or a Maven release jkit can check, and to keep
 jkit itself up to date. See

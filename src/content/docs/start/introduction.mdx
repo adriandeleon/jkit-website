@@ -44,6 +44,11 @@ jkit use jdk@21 --global      # the default everywhere a project or shell doesn'
 Switching in a shell needs the shell hook, a few lines `jkit hook --install` adds to your shell's
 startup file. `--global`, `pin` and `jkit exec` work without it.
 
+IDEs and build tools can use the same JDKs. `~/.jkit/current/jdk/21` always points at the newest
+21 you have, so a setting that names it survives upgrades, and `jkit toolchains` lists jkit's JDKs
+for Gradle and Maven toolchains and keeps them current. See [IDEs](/guides/ides/) and
+[build tools](/guides/build-tools/).
+
 ## What it manages
 
 | Tool | Examples |
